@@ -1,0 +1,685 @@
+# Solo Leveling fitness app: Flutter web shell + Firebase
+
+## Context
+A new project: a Solo Leveling-themed fitness RPG. It should be more immersive than the existing apps (Arise, Solo Hunter, SoloX, SoloDeath), which are mostly workout logs with a theme on top. The user picked:
+- **Stack:** the existing Flutter web shell for the native wrapper (not React Native), with Firebase
+- **Lore:** direct Solo Leveling names. This carries a takedown risk if the app is published on the stores; the user accepted it.
+- **MVP:** core loop, shadow army with idle raids, Penalty Zone, avatar evolution, and global hunter rankings like the anime's
+- **Onboarding:** an "Awakening" flow. It calculates BMI and sets a starting plan. The program starts with 1 km walking and moves on to jogging and then running, and difficulty rises as the hunter levels up.
+
+## Decisions (2026-10-28)
+1. **Sign-in: Google OAuth only.** No SMS, no email/password and no Apple sign-in.
+   - **Google blocks its sign-in page inside embedded WebViews** (`disallowed_useragent`), so in the app the **shell signs in natively** with the `google_sign_in` package and passes the ID token over the bridge. The web app then calls `signInWithCredential(GoogleAuthProvider.credential(idToken))`.
+   - In a normal browser, the web app uses `signInWithPopup`.
+   - New bridge events: `AUTH_GOOGLE_REQUEST` → `AUTH_GOOGLE_RESULT {idToken}` / `AUTH_SIGN_OUT`.
+2. **iOS is a paid app; Android is free.** The Apple Developer fee ($99/yr) is covered by iOS buyers.
+   - Suggested price: **$1.99**. Apple's Small Business Program takes 15%, leaving about $1.69 per sale, so about **59 iOS sales a year cover the fee**.
+   - It is a one-off purchase with no subscription and no in-app purchases. The loot boxes stay free.
+   - **Risk:** App Store guideline 4.8 can require an extra privacy-focused sign-in option when Google sign-in is used. If review rejects the app for this, add Sign in with Apple. It costs nothing beyond the developer account already paid for.
+3. **Rep counting runs only on the phone** (MediaPipe, §3a). There is no server-side AI.
+4. **Route maps are drawn as a styled SVG "dungeon map"** from the encoded GPS track. No map tiles and no Google Maps.
+5. **Leaderboard:** every view reads **one saved top-100 document**, rewritten every 10 minutes by `refreshLeaderboard`.
+6. **Abuse limits: Cloudflare + Firebase App Check.**
+   - **Domain on Cloudflare** (about $10/yr). The web app is served from **Cloudflare Pages**, which has free unlimited bandwidth, instead of Firebase Hosting.
+   - The MediaPipe wasm and model are served from Pages as well, with long cache headers.
+   - **API through Cloudflare:** callables go through a **Cloudflare Worker at `api.<domain>`**, which forwards to Cloud Functions. Cloudflare's WAF, bot protection and **rate-limiting rules** (per IP and per uid) stop floods before they reach Firebase billing.
+   - **App Check** on every callable (`enforceAppCheck: true`), and the Worker checks that the `X-Firebase-AppCheck` header is present before forwarding.
+     - **In the app,** the shell gets App Check tokens natively (`firebase_app_check`: Play Integrity / App Attest) and gives them to the web app through a **custom App Check provider** in the bridge: `APP_CHECK_TOKEN_REQUEST` → `APP_CHECK_TOKEN_RESULT {token, expireTimeMillis}`.
+     - **In a browser,** the provider is reCAPTCHA v3.
+   - **Locking down the functions:** Firestore rules still deny direct writes. Function URLs only accept requests that carry a valid App Check token, so calling the raw `cloudfunctions.net` URL without one gets nothing.
+   - **Budget alerts** at $10, $50 and $200.
+7. **Firebase now appears in the shell, in a minimal form:** `firebase_core`, `firebase_app_check` and `google_sign_in` only. All game data still goes through the web app.
+
+**What the shell already provides.** The template at `Projects/flutter-web-shell/` is a generator (`create-shell.sh --config x.json --out dir`). It wraps a remote **HTTPS** site in a locked-down `flutter_inappwebview` and offers dev, UAT and prod flavors. It also has a secure messaging channel to the web page in `template/lib/core/bridge/bridge_service.dart`, with a handshake, a session token, acknowledgements and retries.
+
+**What it lacks.** It has no Firebase code and no web-side code. It also has **no native capabilities**: `BridgeService.inboundEvents` has no listener, so nothing acts on messages from the web page. This project has to add the capabilities it needs to the shell.
+
+## Architecture
+```
+Projects/solo-leveling-fitness/        (single git repo, branch main)
+  web/     Next.js 16 (App Router, static export to out/), React 19, Tailwind 4, TanStack Query v5, Firebase Web SDK
+  functions/   Cloud Functions v2 (ESM): all game-state writes, checked with jsonschema
+  shell/   Flutter app created by flutter-web-shell/create-shell.sh
+  firebase.json, firestore.rules, .firebaserc (dev and prod projects)
+```
+- **Web app:** the whole game UI, written in Next.js as client components. It uses `output: "export"`, the same setup as `cravio-app/next.config.*`.
+  - All game logic runs in Cloud Functions, so a Next server isn't needed. A static export also deploys simply to **Cloudflare Pages** (dev and prod projects on the user's Cloudflare domain); the shell's `webUrl` must be HTTPS.
+  - Because of the static export, pages need fixed routes (`/`, `/awakening`, `/quests`, `/army`, `/penalty`, `/hunter`, `/rankings`, `/inventory`, `/gear`, `/castle`, `/nearby`, `/party`). Documents are loaded on the client with TanStack Query, not through dynamic route segments.
+- **Shell:** adds only what the web app can't do itself: native Google sign-in, App Check tokens, haptics (the iOS WebView ignores `navigator.vibrate`), step data from HealthKit / Health Connect, local notifications, and app lifecycle events.
+- **Cheating:** the server is the only source of XP, gold, ranks and raid timers. Clients send actions, and Cloud Functions validate them and use the server clock. Firestore rules stop clients writing those fields directly.
+
+## Development phases
+The app is built one phase at a time. **Each phase ends with something that runs and is tested**, and the next phase doesn't start until its exit checks pass.
+- The numbered sections under "Steps" below are the detailed design. Each phase lists the sections it builds.
+- Phases 1–2 run entirely in the browser against the Firebase emulators. Native work starts in phase 3, once the game loop is proven.
+- A phase is finished when:
+  - its tests from §8 pass
+  - `pnpm build`, `pnpm lint` and `pnpm test` pass from the project root
+  - the phase's exit checks below are done by hand
+  - the user has reviewed it (and asked for a commit, if they want one)
+
+| Phase | Name | Status |
+|---|---|---|
+| 0 | Foundation | **Done**, apart from creating the Firebase projects and the Cloudflare domain |
+| 1 | Awakening and the daily loop | Next |
+| 2 | Penalty Zone and Status Check | — |
+| 3 | Native shell and the cloud | — |
+| 4 | Verified activity | — |
+| 5 | Training depth | — |
+| 6 | Shadows and rewards | — |
+| 7 | Hunter rankings | — |
+| 8 | Nearby hunters and parties | — |
+| 9 | Launch | — |
+
+### Phase 0: Foundation (done)
+- **Built:**
+  - The repo and pnpm workspace (`web`, `functions`) with one lockfile and the build-script approvals.
+  - The Next.js static-export app with Firebase (started only in the browser) and TanStack Query.
+  - The functions package (TypeScript, mocha), `firebase.json` with the emulators, and rules that deny every client write.
+  - The local `.env.local` pointing at the emulators.
+  - The chapter survey: 43 crops and `reference/ui-index.md`.
+  - The System-window components in both styles (awakened for E–C, monarch for B+), with `eraForRank()` and the `/system-gallery` dev page.
+- **Still open:**
+  - Create the Firebase projects (dev and prod).
+  - Register the domain on Cloudflare.
+  - Neither blocks phases 1–2.
+
+### Phase 1: Awakening and the daily loop (browser + emulators)
+**Goal:** a new player signs in, onboards, and plays their first week of daily quests.
+- **Builds:**
+  - Google sign-in through the browser popup.
+  - The `/awakening` onboarding (§4, §7): body details, safety check, BMI, optional baseline test and owned equipment.
+  - `progression.ts`: phases, starting point, strength reps, Awakening Week, adaptive difficulty, and the rule that trained days limit difficulty.
+  - The daily quest window and logging. Every entry is marked `manual` for now; verification comes in phase 4.
+  - XP and levels (`xpToNext`), stat allocation, ranks, and the window style switching by rank.
+  - Functions: `onHunterCreate`, `completeAwakening`, `submitQuestProgress`, `allocateStats`, and `dailyReset` (indexed `nextResetAt`).
+  - Firestore data from §5 for `hunters`, `profile`, `dailyQuests` and `state/loads`, with rules tests.
+- **Exit checks:**
+  - All the `progression.ts` tests pass.
+  - In the emulators, play 8 days in the browser with a time-shifted reset: 60% targets and ×3 XP in Awakening Week, then full targets from day 8.
+
+### Phase 2: Penalty Zone and Status Check
+**Goal:** missing a day has consequences, and the plan reacts to how the body feels.
+- **Builds:**
+  - The Penalty Zone takeover (§7) with the glitch effect and sound, and `completePenalty`. It is soft: no full wipe.
+  - The Status Check sheet (§4b), `feedbackRules.ts` and `submitFeedback`, so tomorrow's quest changes based on today's answers.
+  - The safety stops: red-flag answers, or the same pain on 3 days, stop the next quest and suspend the Penalty Zone.
+  - The gear catalogue as static JSON, with the `/gear` screen and impression and click logging. Sponsor fields stay empty.
+- **Exit checks:**
+  - The `feedbackRules.ts` tests pass.
+  - Missing a day opens the Penalty Zone, and clearing it restores the app.
+  - A chest-pain answer stops the next quest and shows no gear.
+
+### Phase 3: Native shell and the cloud
+**Goal:** the same game runs on a real phone, behind Cloudflare and App Check.
+- **Needs:** the Firebase projects and the Cloudflare domain.
+- **Builds:**
+  - Generate `shell/` with `create-shell.sh`.
+  - The bridge (§2, §3):
+    - native Google sign-in through `AUTH_GOOGLE_*`
+    - the App Check token provider
+    - haptics, local notifications and lifecycle events
+  - Cloudflare Pages deploy, the API Worker with rate limits, `enforceAppCheck` on every callable, and budget alerts.
+  - Deploy the dev functions and rules.
+- **Exit checks:**
+  - On a phone: sign in, finish a quest, feel the haptics, and get the scheduled Penalty notification.
+  - A call without App Check is rejected.
+
+### Phase 4: Verified activity
+**Goal:** reps and distance are proven, not typed in.
+- **Builds:**
+  - GPS run tracking in the shell and `submitCardio` checks.
+  - Reading activity from HealthKit / Health Connect.
+  - Camera rep counting with MediaPipe, served from Pages.
+  - The proximity push-up fallback.
+  - The cardio session and route "dungeon map" (SVG).
+  - Rank-up trials through `submitTrial`.
+  - XP rules for verified vs `manual` entries.
+- **Exit checks:**
+  - The GPS fixture and pose-replay tests pass (§8).
+  - A real 1 km walk with the screen locked, and 20 camera-counted push-ups.
+
+### Phase 5: Training depth
+**Goal:** the home-gym progression that keeps training going for months.
+- **Builds:**
+  - Equipment unlocks with the inventory screen and the "Item acquired" notice.
+  - Choosing exercises from what is both unlocked and owned, with bodyweight alternatives.
+  - The strength logger, with load overload and deload rules and the sanity limits.
+  - Weigh-ins (`logWeighIn`) and the BMI history.
+  - The avatar: 5 stages plus the aura.
+- **Exit checks:** the equipment and load tests pass, and a simulated 30 days at Lv 12 swaps the dumbbell exercises in correctly.
+
+### Phase 6: Shadows and rewards
+**Goal:** the manhwa's reward systems.
+- **Builds:**
+  - Milestone bosses, `arise` and the shadow army.
+  - Idle raids (`startRaid` / `claimRaid`).
+  - Overachievement detection, Random and Blessed boxes (`openBox`, with the guarantee on the 5th), and the Elixir.
+  - Hidden quests and Emergency quests.
+  - The Demon Castle floors.
+- **Exit checks:**
+  - The loot and hidden-quest tests pass (§8).
+  - A raid can't be claimed early by changing the device clock.
+
+### Phase 7: Hunter rankings
+**Goal:** the global, country and weekly boards.
+- **Builds:**
+  - `syncRanking` (power), `refreshLeaderboard` (one document per board), `getMyRank`, and `weeklyRankingClose` with titles.
+  - The anti-cheat flags, and the `/rankings` screen.
+- **Exit checks:**
+  - The ranking tests pass.
+  - A `flagged` hunter and `manual` XP never appear on the boards.
+  - A board view costs 1 read.
+
+### Phase 8: Nearby hunters and parties
+**Goal:** find hunters nearby and train together, safely.
+- **Builds:**
+  - Opt-in presence for adults only, using 5 km grid squares and distance bands.
+  - `getNearbyHunters`, block and report, and preset messages.
+  - Parties, party runs (GPS overlap check) and party goals.
+- **Exit checks:**
+  - The nearby tests pass.
+  - No exact coordinates are ever stored.
+  - Two phones complete a party run together.
+
+### Phase 9: Launch
+- **Builds:**
+  - The prod Firebase and Cloudflare setup.
+  - A privacy policy that covers health, location and camera data.
+  - Store listings: iOS paid at $1.99, Android free.
+  - App Store review, with Sign in with Apple ready as the fallback if guideline 4.8 is raised.
+  - Budget and usage alerts checked.
+- **Exit check:** both apps approved and live.
+
+## Steps
+
+### 0. Project folder and plan
+- Create `/Users/wolf/Workspace/Personal/Projects/solo-leveling-fitness/` and run `git init` (branch `main`).
+- Save this plan as `docs/PLAN.md`, with the cost section below as `docs/COSTS.md`.
+- Add `reference/chapters/` (for the user's manhwa chapters) and put `reference/` in `.gitignore`.
+- Make no commit unless the user asks for one.
+
+### 1. Scaffold
+- **Web app:**
+  - Run `pnpm create next-app web` with TypeScript, App Router, Tailwind and `src/`.
+  - Set `output: "export"` and `images.unoptimized`.
+  - Add `@tanstack/react-query` and `firebase`.
+  - Reuse the Firebase client from `cravio-app/src/lib/firebase-client.ts` and the auth provider pattern from `pulse-app/src/providers/AuthProvider.tsx` (made client-only; no `firebase-admin` in the web app). Connect to the emulators when in dev.
+- `firebase init`: Firestore, Functions (ESM), Storage and the emulators. Hosting isn't needed.
+- **Cloudflare:**
+  - A Pages project serving `web/out` (`wrangler pages deploy`).
+  - `worker/`: the API proxy Worker. It checks for the App Check header, applies rate limits and forwards to the functions.
+  - Auth sign-in uses Google only, with the Pages domain added to Firebase Auth's authorised domains.
+- **Tests:** mocha for functions and Cypress for the web app, matching `pulse-app`'s `cypress` scripts.
+- **Shell:**
+  - Write `shell.json`:
+    - `appName` "Solo Leveling: Arise", `applicationId` `in.byepo.sololeveling`
+    - `webUrl` `{prod, dev}` set to the Cloudflare Pages URLs
+    - dark `colors`
+  - Run `../flutter-web-shell/create-shell.sh --config shell.json --out shell`.
+
+### 2. Shell native capabilities
+Add them the template's way (comment on `BridgeEventType`): new event types plus one handler.
+- `template/lib/core/bridge/bridge_event.dart`: add `HAPTIC {pattern}`, `ACTIVITY_REQUEST {from,to}` → `ACTIVITY_RESULT {steps, distanceM, activeMinutes}` (HealthKit / Health Connect step count plus walking and running distance), `SCHEDULE_NOTIFICATION {id,title,body,at}`, `CANCEL_NOTIFICATION {id}`, `AUTH_GOOGLE_REQUEST` → `AUTH_GOOGLE_RESULT {idToken}`, `AUTH_SIGN_OUT`, `APP_CHECK_TOKEN_REQUEST` → `APP_CHECK_TOKEN_RESULT {token, expireTimeMillis}`. Add each to `BridgeEventType.known`.
+- `bridge_message_contract.dart`: add the required fields for each new type to `_requiredPayloadFields`.
+- **New handler:** `lib/core/bridge/native_capability_handler.dart` listens to `BridgeService.inboundEvents`, routes each event by type, and replies with `sendEvent(BridgeEvent.outbound(...))`.
+  - It follows the pattern of `lifecycle_bridge_handler.dart`.
+  - It uses the packages `health`, `flutter_local_notifications`, `HapticFeedback` / `vibration`, `geolocator` (background run tracking) and `proximity_sensor`.
+  - It also handles the GPS and proximity events from §3a.
+- `web_app_host_page.dart`: grant camera access for the app's own origin in `onPermissionRequest`, and allow inline media playback.
+- In `injection_container.dart`, set up both this handler and the existing `LifecycleBridgeHandler`. Nothing creates the lifecycle handler today; it is needed so `APP_LIFECYCLE_CHANGED` can refresh raids when the app resumes.
+- **Platform setup:**
+  - iOS: HealthKit entitlement, camera and location (When In Use / Always) usage strings, and the location background mode.
+  - Android: Health Connect permissions, `ACTIVITY_RECOGNITION`, `CAMERA`, fine and background location, a `location` foreground service, and exact alarms for the Penalty Zone notification.
+
+### 3. Web bridge client
+`web/src/lib/native/bridge.ts` is a client-only module. It runs inside `useEffect` or is imported dynamically, so the static build never touches `window`. It:
+- Defines `window.__nativeBridge.dispatch`.
+- Sends `BRIDGE_READY` and keeps the session token.
+- Provides `haptic()`, `getActivity(from, to)`, `scheduleNotification()` and `isNative`.
+- Falls back to plain browser behaviour when not inside the shell: `navigator.vibrate`, manual distance entry, no notifications.
+
+### 3a. Verification: proving reps, distance and weight
+Every logged activity records a `verification` value: `sensor`, `camera`, `gps` or `manual`.
+- Verified activity earns full XP and counts toward the rankings.
+- `manual` earns 50% XP and **never counts toward the rankings**.
+- This keeps cheating out of the leaderboard without stopping honest offline use.
+
+**Distance (walk, jog, run): GPS tracking**
+- **Tracking runs in the shell, not the web page.** The browser's location stops when the screen locks. The shell uses `geolocator` with background location (Android foreground service; iOS `allowsBackgroundLocationUpdates`).
+- **Bridge events:** `RUN_TRACK_START {mode}`, `RUN_TRACK_STOP`, then `RUN_TRACK_RESULT {points[{lat,lng,t,acc}], mockedCount, steps}`. Live `RUN_TRACK_TICK {distanceM, paceSecPerKm}` messages drive the on-screen HUD.
+- **Server check** (`submitCardio`):
+  - It recalculates the distance from the points itself.
+  - It removes points with poor accuracy (more than 30 m off).
+  - It rejects stretches faster than 20 km/h, which means cycling or a vehicle.
+  - It compares steps per km with health data (walking about 1,200–1,500 per km, running about 700–1,000). A route with distance but almost no steps is rejected.
+  - It rejects mocked locations (Android `isMocked`, iOS `isSimulatedBySoftware`).
+- The route line is saved and shown on the quest summary as a "dungeon run" map.
+- Pace decides whether the run counts as walk, jog or run for the phase quest and the trials.
+
+**Push-ups, squats and sit-ups: camera rep counting**
+- **On-device pose detection** runs in the web app with MediaPipe Tasks Vision `PoseLandmarker`, in `web/src/lib/pose/`. No video ever leaves the phone.
+- **One counter per exercise**, each a small state machine based on joint angles:
+  - Push-ups: elbow angle below 90°, then above 160°, with the body kept straight.
+  - Squats: knee angle, and the hips must go below the knees for the rep to count.
+  - Sit-ups: the angle between torso and hips.
+  - A half rep isn't counted, and the screen shows "Form check" in a System window.
+- **Shell support:** let the WebView use the camera (`onPermissionRequest` grants camera only for the app's own origin), and add the iOS `NSCameraUsageDescription`.
+- **Fallback for push-ups:** the proximity sensor. The phone lies under the chest and each touch counts as one rep. This needs bridge events `PROXIMITY_COUNT_START/STOP` and `REP {count}`.
+- **Server check:** reps arrive with their timestamps. A rep faster than about 0.6 s, or too regular to be human (near-zero timing variation), is rejected.
+
+**Weight lifted: can't be truly verified**
+- **Sanity limits** in `loads`:
+  - Each increase must follow the overload rule (+1 step only after 2 successful sessions).
+  - The weight must be under a level-scaled multiple of body weight.
+  - Bigger jumps are capped, and repeated attempts set `flagged`.
+- **Rankings never use kg directly.** Power comes from verified reps and level progress. A lifting set counts only when the camera counted its reps; the weight is capped by the sanity limits.
+- **Optional photo:** for trials using equipment, the user takes a photo of the plates or dumbbells, stored privately. Top-100 hunters can be asked for one.
+
+**Without the shell (plain browser):** camera rep counting still works there (`getUserMedia`). GPS only works while the screen stays on, so those cardio results are marked `manual`.
+
+### 4. Onboarding ("Awakening") and training program
+**Onboarding flow** (`/awakening`; users who haven't onboarded are redirected here). It is presented as System windows: *"You have acquired the qualifications to be a Player. Will you accept?"*
+1. **Body:** height, weight, age and sex (optional; only used for BMI context), plus how active they are now. Also the home equipment they already own.
+2. **Safety check** (simple PAR-Q style questions): heart condition, chest pain, dizziness, joint injury, pregnancy.
+   - Any "yes" switches on **low-impact mode**: walking only, no jumping or burpee-type moves, and a "consult a doctor" notice.
+   - The user can turn low-impact mode off later in settings.
+3. **BMI result:** `weight / (height_m)²`, shown with its WHO category (under 18.5 / 18.5–24.9 / 25–29.9 / 30 and over) as a "Status" stat readout.
+4. **Baseline test** (optional, can be skipped): the most knee or full push-ups in 1 minute, and whether they can walk 1 km without stopping.
+5. **Plan assigned:** starting phase and strength reps (table below), Rank E, and starting stats from the baseline.
+6. The first daily quest appears.
+
+**Cardio progression.** Each phase is unlocked by level. Moving to the next phase also needs a **Rank-up Trial**: a one-off test quest, like the hunter re-evaluation in the anime.
+
+| Phase | Hunter rank / level | Daily cardio quest | Unlock trial |
+|---|---|---|---|
+| 1 Walk | E · Lv 1–5 | Walk 1 km, rising to 2 km | Walk 2 km in under 25 min |
+| 2 Brisk walk | E · Lv 6–10 | Walk 3 km at a brisk pace (≤ 11 min/km) | Walk/jog 3 km |
+| 3 Walk–jog | D · Lv 11–20 | Intervals: 1 min jog / 2 min walk for 2–3 km | Jog 1 km without stopping |
+| 4 Jog | C · Lv 21–35 | Continuous jog 2 km, rising to 4 km (≤ 8 min/km) | Jog 5 km |
+| 5 Run | B · Lv 36–50 | Run 5 km at your target pace | 5 km in under 30 min |
+| 6 Endurance | A · Lv 51–70 | Run 5–8 km plus interval days | 10 km |
+| 7 Monarch | S · Lv 71+ | The full manhwa quest: 10 km run plus 100 push-ups, sit-ups and squats | — |
+
+**Starting point:**
+- BMI 18.5–29.9 with a passed baseline: phase 1.
+- BMI 30 or over, a failed 1 km walk, or low-impact mode: phase 1 at 0.5 km, with each step up taking longer.
+- A user who is already active can take the trial at onboarding and start up to phase 3.
+
+**Strength reps:**
+- Rep counts start at 50–60% of the baseline score.
+- Knee push-ups switch to full push-ups at phase 3.
+- Reps rise about 10% for every 3 levels.
+
+**Home-gym equipment unlocks.** The hunter trains at home and never at a commercial gym, so only home equipment is used. Each level unlocks a piece of equipment, shown as a System *"Item acquired"* notice with a rarity colour. Unlocking it adds that equipment's exercises to the strength part of the daily quest.
+
+| Unlock level | Equipment (rarity) | Exercises it adds |
+|---|---|---|
+| 1 | Bodyweight (base) | Push-ups, squats, sit-ups, lunges, plank |
+| 3 | Jump rope (common) | Skipping intervals (not available in low-impact mode) |
+| 5 | Resistance bands (common) | Band rows, pull-aparts, assisted pull-ups |
+| 8 | Pull-up bar (uncommon) | Dead hangs, negatives, pull-ups, hanging knee raises |
+| 12 | Dumbbells (uncommon) | Goblet squat, DB press, rows, RDL, curls |
+| 16 | Ab wheel + parallettes (uncommon) | Rollouts, L-sit, deep push-ups |
+| 20 | Kettlebell (rare) | Swings, Turkish get-ups, cleans |
+| 25 | Adjustable bench (rare) | Bench DB press, step-ups, Bulgarian split squats |
+| 30 | EZ bar (epic) | EZ curls, skull crushers, upright rows |
+| 40 | Barbell + plates + squat stand (epic) | Back squat, deadlift, overhead press, bent-over row |
+| 50 | Weighted vest (legendary) | Weighted runs, pull-ups and push-ups (Monarch training) |
+
+**Ownership:**
+- At onboarding, the user ticks the equipment they **own**. They can change this later in Inventory.
+- A quest only uses equipment that is **both unlocked and owned**. If an item is unlocked but not owned, the quest uses the bodyweight alternative, and the item is shown as "Unlocked: acquire to use".
+
+**Load progression:**
+- Each weighted exercise records the weight for every set.
+- Starting weights are set low, based on body weight and the baseline test.
+- Weight goes up one step (dumbbells +1–2 kg, barbell +2.5 kg) after all the target reps are done in **2 sessions in a row**. It goes down after 2 failed sessions.
+
+**Awakening Week (days 1–7): light workouts, big rewards**
+- Every daily target is set to **60% of the phase target**, with no penalty for the first missed day.
+- **XP is ×3** and there are extra "first time" bonuses: first quest, first 1 km, first 3-day streak. A new hunter reaches about **Lv 6–8 in week 1** and gets the jump rope and resistance bands early. This is the hook.
+- **From day 8:**
+  - Targets go to 100% of the phase target and the multiplier ends.
+  - Levels take longer: `xpToNext = 100 · level^1.6`, so later levels come more slowly.
+  - A System window announces it: *"The Awakening period has ended. Quest difficulty has been adjusted."*
+- **Rewards and training difficulty are kept apart**, so fast week-1 levels can't throw the user into hard training:
+  - **Level** controls rewards: equipment unlocks, titles and shadows.
+  - **Training difficulty** (cardio phase, reps, loads) depends on **days actually trained in the current phase** plus passing the trial. Each phase has a minimum of 10 trained days before its trial opens.
+- **Rankings:** bonus XP from Awakening Week isn't added to `weeklyXp`, and `power` uses verified activity, so new accounts can't jump up the leaderboard.
+
+**Adaptive difficulty:** in `functions/src/program/progression.ts`, a pure function that is unit-tested.
+- Inputs: phase, level, BMI band, low-impact flag, unlocked ∩ owned equipment, last loads and recent results.
+- Output: the day's quest.
+- **Rules:**
+  - Each level gives about a 5% increase in distance or reps within the phase.
+  - Two missed days in a row step the target back down one level (the "fail loop" fix).
+  - After a rest day, the distance doesn't go up.
+- Inputs also include `awakeningDay` (1–7, or null), `trainedDaysInPhase` and the last 3 days of feedback (below).
+- **Re-weigh:** the user is asked to re-weigh every 2 weeks. The new BMI is shown as "Status update", and the plan is recalculated.
+
+### 4b. Daily "Status Check" feedback, adjustments and gear suggestions
+After each day's quest, a System window asks: *"Status Check: report your condition, Player."*
+- **Questions per category:** pre-filled chips for each **exercise category the user trained that day**, each with a severity of mild / moderate / sharp.
+
+| Category | Pre-filled chips |
+|---|---|
+| Cardio (walk, jog, run) | Legs sore · Calves tight · Shin pain · Knee pain · Foot arch pain · Blisters · Side stitch · Out of breath · Felt easy |
+| Lower body strength | Quads/glutes sore · Knee discomfort · Hip tight · Lower back tight |
+| Upper body strength | Chest/arms sore · Shoulder pain · Wrist pain · Elbow pain |
+| Core | Abs sore · Lower back pain · Neck strain |
+| Pull-up bar / grip | Hands raw/calluses · Forearms tight · Shoulder pinch |
+| Barbell / dumbbells / EZ bar | Wrist strain · Grip slipping · Lower back after lifts |
+| General | Tired · Slept badly · Dizzy · Chest pain · Felt great |
+
+- **What happens next:** one rules table, `functions/src/program/feedbackRules.ts`, decides three things:
+  1. **Training changes for tomorrow**, for example:
+     - Shin or knee pain: cut running by 30%, or switch to walking.
+     - Wrist pain: switch to knuckle or parallette push-ups.
+     - Lower back pain after lifts: deload by one step and add core and mobility work.
+     - Two "felt easy" answers in a row: unlock the next trial early.
+  2. **Recovery tips:** stretches and foam rolling shown as a "Recovery skill".
+  3. **Gear suggestions**, shown as in-game gear cards (below).
+- **Safety:**
+  - Chest pain, dizziness, or any "sharp" pain stop the next quest. The user sees a "Rest and consult a doctor" System alert and is **not** shown any gear suggestion; the Penalty Zone is suspended.
+  - The same pain reported 3 days running gets the same alert.
+
+**Gear catalogue, sorted by hunter class:** each piece of gear is a card with a rarity frame and a class label, in the game's own style. Shoes are the main example:
+
+| Hunter class | Shoe type | Suggested for |
+|---|---|---|
+| Tank | Max-cushion running shoe | High BMI, knee or shin pain, legs sore |
+| Fighter | Stability / motion-control | Foot arch pain, overpronation, knee pain |
+| Assassin | Lightweight racing / tempo | Phase 5+ runners who answer "felt easy" |
+| Ranger | Trail shoe | Park or trail routes (from the GPS surface) |
+| Healer | Recovery slides / insoles | Blisters, foot arch pain |
+
+**Other categories follow the same pattern:**
+- Wrist wraps (wrist pain)
+- Knee sleeves (knee)
+- Lifting gloves / chalk (hands raw, grip slipping)
+- Lifting belt (lower back after barbell lifts)
+- Foam roller / massage ball (soreness, tightness)
+- Exercise mat (core, back)
+- Compression socks (calves, shins)
+- Moisture-wicking socks (blisters)
+- Doorframe protector (pull-up bar)
+
+**Ready for advertising later:**
+- Each `catalog/gear` item has `sponsorId`, `affiliateUrl` and `sponsored` fields, all null or false for now.
+- The cards show generic gear types until brands are signed.
+- Once an item is sponsored, its card shows a "Sponsored" label.
+- Every view and click is logged to `gearImpressions` / `gearClicks` for future advertising reports.
+
+### 4c. Overachievement rewards, as in the manhwa
+In the manhwa, doing double the daily quest earns the **Overachievement Reward**: a Random Box or Blessed Random Box.
+- **How it's earned:** finish **2× the day's target** in every category, all of it verified (camera reps and GPS distance). At phase 7 that is exactly 200 push-ups, sit-ups and squats plus a 20 km run.
+- **Safety limits:**
+  - Not available during Awakening Week or in low-impact mode.
+  - Not available within 48 hours of any moderate or sharp pain in a Status Check.
+  - At most **2 per rolling 7 days**.
+  - When the user reaches 1× the target, the quest panel shows *"Bonus objective available"* without forcing it.
+- **Loot boxes** (`openBox` callable; the loot tables are kept on the server):
+  - **Random Box:** gold, upgrade materials for shadows, and stat points.
+  - **Blessed Random Box** (rare; 10% chance per Overachievement, guaranteed on the 5th):
+    - **Demon Castle Key:** opens the Demon Castle, a 100-floor challenge tower. Each floor is a set workout, and each boss on a floor drops a shadow.
+    - **Elixir of Life ingredients:** collect 3 to craft the Elixir, which protects the streak once or makes the hunter immune to one Penalty Zone.
+    - Rare cosmetic armour and aura colours.
+- **Not for sale:** boxes can never be bought with real money, which avoids loot-box gambling laws.
+
+### 4d. Hidden quests and Emergency quests
+**Hidden quests**
+- They appear as "???" in the quest log until the user meets the condition, and then trigger a *"Hidden Quest cleared!"* System alert.
+- **Conditions are kept secret:** `catalog/hiddenQuests` holds them as a small condition format, readable only by functions. Functions check them after every `submitQuestProgress`, `submitCardio` and `submitFeedback`.
+- **Starter set (about 20):**
+  - Train before 6 am for 5 days
+  - A 3 km or longer run after 9 pm
+  - Clear a Penalty Zone in under half the time limit
+  - 1,000 lifetime push-ups
+  - Three Overachievements in a row
+  - A new personal best in every category in one week
+  - Return after a 7-day break ("The Return of the Hunter")
+  - Run a route through 3 new map areas (geohash-6 cells)
+  - Finish a party run with a hunter of a higher rank
+- **Rewards:** titles (shown on the rankings), unique shadows and boxes.
+
+**Emergency quests**
+- These come as a random push notification at most once a day, and never during quiet hours.
+- Example: *"Emergency Quest: 30 squats within 15 minutes."* The reps must be verified.
+- Completing one gives XP and possibly a Random Box. Missing one has **no penalty**.
+
+### 4e. Nearby hunters and co-op parties
+**Privacy and safety:**
+- Nearby is **opt-in, and blocked for anyone under 18** (age comes from onboarding).
+- Location is only stored roughly, as a **5 km grid square** (geohash-5). An exact location is never stored or shown; other hunters see only distance bands ("< 2 km", "< 5 km", "< 10 km").
+- Presence expires 30 minutes after the app was last opened.
+- **Block** and **report** are available on every hunter card.
+- There is no free-text chat. Users send **preset messages** only, such as "Run together tomorrow 6 am?", "Gym-free leg day?" or "Good work, Hunter", which avoids moderating chat.
+
+**What hunters can do together:**
+- **Nearby list** (`/nearby`): hunter cards showing rank, level, title, cardio phase and distance band. Filters for similar phase and same rank.
+- **Party** (2–4 hunters): invite, accept, and a party page.
+- **Party run:**
+  - Members start the run within 10 minutes of each other.
+  - `submitPartyRun` checks that their GPS tracks are together (at least 70% overlap in time, median gap under 50 m).
+  - A party run gives **+50% XP** and counts toward party hidden quests.
+- **Party goal:** a shared target over 48 hours, such as 500 push-ups together. It is the simple version of a guild boss, and gives each member a Random Box.
+
+**Bridge:** add `LOCATION_ONCE` → `LOCATION_RESULT {lat,lng,acc}` to the shell. Only the function sees the result; it converts it to the 5 km square on the server.
+
+### 5. Data model (Firestore)
+- `hunters/{uid}`: level, xp, rank (E–S), stats {str, agi, vit, int, per}, freePoints, gold, streak, avatarStage, penaltyState, timezone, onboarded
+- `hunters/{uid}` → `profile`: heightCm, weightKg, age, sex, bmi, bmiBand, lowImpact, baseline {pushups, walked1k}, program {phase, trialPending}
+- `hunters/{uid}/weighIns/{date}`: weightKg, bmi
+- `hunters/{uid}` → `ownedEquipment: string[]`
+- `hunters/{uid}/inventory/{equipmentId}`: unlockedAt, rarity (written by functions only)
+- `hunters/{uid}/state/loads`: **one document** holding a map of exerciseId → {currentKg, successStreak, failStreak}. History is kept in the daily quest document, so the app reads one document instead of one per exercise.
+- `hunters/{uid}` → `awakeningStartedAt`, `trainedDaysInPhase`
+- `hunters/{uid}/feedback/{date}`: answers [{category, chipId, severity}], resulting adjustments, gearShown []
+- `catalog/feedbackChips`: chips per category, each with its rule ids
+- `catalog/gear`: id, name, category, hunterClass, rarity, triggers (chip ids, BMI band, phase), imageUrl, sponsored, sponsorId, affiliateUrl
+- `gearImpressions/{id}`, `gearClicks/{id}`: uid, gearId, source, ts (written by functions only)
+- `hunters/{uid}/boxes/{id}`: type (random, blessed), openedAt, loot; `hunters/{uid}` → `blessedPity`, `overachieveLog[]`, `items` (keys, elixir parts), `titles[]`
+- `hunters/{uid}/hiddenQuests/{id}`: clearedAt (written by functions only)
+- `hunters/{uid}/emergencyQuests/{id}`: task, issuedAt, expiresAt, status
+- `catalog/hiddenQuests`, `catalog/lootTables`: **not readable by clients**
+- `demonCastle/{uid}`: floor, best times
+- `presence/{uid}`: geohash5, displayName, rank, level, title, phase, lastSeen. Read only through `getNearbyHunters`; the rules deny direct reads.
+- `hunters/{uid}` → `nearbyEnabled`, `blocked[]`
+- `parties/{id}`: members[], leader, createdAt
+- `parties/{id}/goals/{id}`: target, progress per member, expiresAt
+- `partyRuns/{id}`: members, track references, validated
+- `reports/{id}`
+- `catalog/equipment`, `catalog/exercises`: exerciseId, equipmentId, muscle group, lowImpactOk, bodyweightAlternativeId
+- `hunters/{uid}/dailyQuests/{date}`: the day's tasks (pushups, situps, squats, run km / steps) with progress, and a status
+- `hunters/{uid}/shadows/{id}`: name (Igris, Tank, Iron, Beru…), grade, power, sourceBossId
+- `hunters/{uid}/raids/{id}`: shadowIds, dungeonId, startedAt, endsAt (both set by the server), status
+- `catalog/bosses`, `catalog/dungeons`: static game data, read-only
+- `rankings/{uid}`: a public copy of a hunter's profile, written only by functions. Fields: displayName, title, rank, level, power, shadowCount, country, weeklyXp, weekId.
+  - `power` combines stats, level and shadows; it plays the role of the "Hunter Association" measured power level.
+  - Leaderboard queries read this collection, so the private `hunters` documents are never exposed.
+- `rankingSnapshots/{weekId}`: the frozen top 100 for each week, used to show rank changes (↑/↓) and award weekly titles
+
+### 6. Cloud Functions (`functions/`)
+| Function | Type | Purpose |
+|---|---|---|
+| `onHunterCreate` | auth trigger | Create an empty profile with `onboarded: false` |
+| `completeAwakening` | callable | Check the inputs, work out BMI and band on the server, set low-impact mode and the starting phase and reps, and create the first daily quest |
+| `submitCardio` | callable | Check the GPS track (distance, speed, accuracy, mocked locations, steps per km), then mark the walk, jog or run quest progress and its pace class |
+| `submitTrial` | callable | Check the trial's distance and time (from health data), then move to the next phase and rank. A rank-up also starts a boss fight. |
+| `logWeighIn` | callable | Recalculate BMI and adjust the program |
+| (inside `submitQuestProgress` / `submitCardio`) | — | Detect an Overachievement (2× verified, safety limits passed), give a box, check hidden quests |
+| `openBox` | callable | Roll the server-side loot table, counting towards the guaranteed Blessed box |
+| `craftElixir` / `useElixir` | callable | Use up the ingredients; apply the streak or penalty protection |
+| `startCastleFloor` / `submitCastleFloor` | callable | Demon Castle floors (needs the key) |
+| `issueEmergencyQuests` | scheduled every 30 min | Pick eligible hunters at random (not in quiet hours, at most 1 a day) and send the push |
+| `submitEmergencyQuest` | callable | Check the time limit and verified reps |
+| `updatePresence` | callable | Turn the location into a 5 km square on the server and save presence (only if 18 or over and opted in) |
+| `getNearbyHunters` | callable | Search the 5 km squares around the user, leave out blocked users and minors, return distance bands |
+| `sendPartyInvite` / `respondInvite` / `leaveParty` | callable | Manage parties; preset messages only |
+| `submitPartyRun` | callable | Check the GPS tracks overlap; give the party XP bonus |
+| `reportHunter` / `blockHunter` | callable | Safety |
+| `submitFeedback` | callable | Run `feedbackRules.ts`, save the adjustments for tomorrow's quest, return recovery tips and gear cards (none when a safety stop applies), and log impressions |
+| `trackGearClick` | callable | Log a click on a gear card |
+| `updateOwnedEquipment` | callable | Save the equipment the user owns, and rebuild tomorrow's quest |
+| (inside `submitQuestProgress`) | — | On level-up, grant any equipment unlock to `inventory`. Update `loads` for overload and deload. |
+| `submitQuestProgress` | callable | Check reps and steps (steps are capped by device data when there is any). Award XP, level up and grant stat points. |
+| `allocateStats` | callable | Spend free stat points |
+| `dailyReset` | scheduled hourly | For hunters whose local midnight has passed: an incomplete quest sets `penaltyState`, then the next quest is created with `progression.ts` |
+| `completePenalty` | callable | Survival task done in the time limit: clear the penalty. Failed: lose XP and break the streak (soft, never a full wipe) |
+| `challengeBoss` / `arise` | callable | Milestone reached (30-day streak, rank-up, personal record): a boss fight, then extract its shadow |
+| `startRaid` / `claimRaid` | callable | Idle raids timed on the server clock, paying out gold and materials |
+| `syncRanking` | Firestore trigger on `hunters/{uid}` | Recompute `power` and update `rankings/{uid}` |
+| `weeklyRankingClose` | scheduled, Monday 00:00 UTC | Snapshot the top 100, give titles ("National Level Hunter" for the global #1–10, a badge for the top in each country), then reset `weeklyXp` |
+| `refreshLeaderboard` | scheduled every 10 min | Write the top 100 into a single document each (`leaderboard/global`, `leaderboard/country_{cc}`, `leaderboard/weekly`). The `/rankings` page only ever reads these documents. |
+| `getMyRank` | callable | Return your global and country position, using `count()` aggregation (`where power > mine`) so the whole collection isn't read |
+
+**Anti-cheat for rankings:**
+- Daily XP is capped for each quest type.
+- Steps above what the device's health data reports are rejected.
+- Unusually large jumps set `flagged`, which hides the hunter from the leaderboard until reviewed.
+
+**Indexes:** `power desc`, `country + power desc`, and `weekId + weeklyXp desc`.
+
+`firestore.rules` gives clients read access to their own documents only. Every write goes through a Cloud Function.
+
+### 7a. Visual system matched to the manhwa (done before any screen)
+The user will provide a folder of manhwa chapters, expected at `solo-leveling-fitness/reference/chapters/`. The UI must look like the System windows in those chapters.
+- **Keep the scans private:** add `reference/` to `.gitignore`. The scans are only a visual reference and are **never shipped** in the app; every effect is rebuilt in CSS and SVG.
+- **Survey:**
+  1. Go through the chapters and pick panels for each kind of System UI: quest notice, daily quest, status window, level-up, penalty warning, job-change quest, skill acquired, Arise / shadow extraction, inventory, rank and hunter cards, dungeon gate.
+  2. Save a crop list to `reference/ui-index.md` (chapter, page, element, what to copy).
+- **Extract the design rules** into `web/src/app/globals.css` as Tailwind 4 `@theme` tokens:
+  - Colours: the System panel's blue and its glow, near-black background, warning red for the penalty, gold for S rank, purple for shadows.
+  - Panel style: thin bordered frame with corner brackets, inner glow, translucent dark fill.
+  - Fonts: a condensed sans for headers and a mono font for numbers, picked to match the lettering.
+  - Motion: the window opening (horizontal line, then the panel unfolding), text typing out, and glitch and scan lines.
+- **Shared components** in `web/src/components/system/`, which every screen is built from:
+  - `SystemWindow`, `SystemAlert` (the [!] notices) and `QuestPanel`
+  - `StatusWindow`, `ItemCard` / `ItemAcquired`, `LevelUpBurst`, `PenaltyOverlay`, `AriseSequence`, `RankBadge` and `HunterCard`
+  - These are shown side by side with the reference crops on a dev-only `/system-gallery` page for checking.
+- **Check:** for every component, compare a screenshot of the gallery with its reference crop, and adjust until they match. This is done before any game screen is built.
+
+### 7. Web screens (`web/src/app/*/page.tsx` + `web/src/components/`)
+Every screen is built only from the `components/system/` set above.
+- **Awakening** (`/awakening`): the onboarding steps above as typed-out System windows, with the BMI shown as a stat bar, the safety check, the optional baseline test and the plan reveal
+- **Overachievement:** a gold "Bonus objective" bar on the quest panel once 1× is done, the System reward notice, and the box-opening animation (Blessed boxes glow purple)
+- **Quest log:** daily, hidden ("???" until cleared), emergency (with countdown) and the titles collection
+- **Demon Castle** (`/castle`): a floor tower with locked or unlocked floors and floor-boss portraits
+- **Nearby** (`/nearby`): the opt-in screen, hunter cards with distance bands, the preset-message sheet, block and report
+- **Party** (`/party`): members, starting a party run, the party goal progress bar
+- **Status Check:** a feedback sheet after the quest with chips for each category, a severity toggle, then the results: tomorrow's changes, a recovery skill and gear cards. It can be skipped, but skipping keeps the plan unchanged.
+- **Gear** (`/gear`): browse gear by category and by hunter class, and see what was suggested from recent Status Checks.
+- **Inventory** (`/inventory`): an item grid styled like the manhwa inventory, with rarity frames.
+  - Locked items appear as silhouettes with the level that unlocks them.
+  - Owned and not-owned toggles.
+  - Tapping an item shows the exercises it unlocks.
+- **Strength logger:** for each set, the reps done and the weight (kg) used, with the target load from `loads` filled in.
+- **Program** (`/hunter`): the current phase on the walk → run ladder, a progress bar to the next trial, the "Begin Trial" button, the weigh-in prompt and a BMI history line
+- **System window HUD:** the blue System panels, the daily quest ("Preparation to Become Powerful"), level-up popup and stat allocation
+- **Quest logger:** rep counters, and a steps sync button (native only)
+- **Shadow army:** grid of shadows, the Arise extraction animation, and raid dispatch with a countdown
+- **Penalty Zone:** a full-screen takeover while `penaltyState` is active:
+  - red glitch shader, looping haptics and an eerie sound loop
+  - a 4-hour survival timer
+  - reward screens locked, but the rest of the app stays usable
+- **Hunter Rankings** (`/rankings`): styled like the Hunter Association board in the anime.
+  - Tabs: Global / My country / This week.
+  - Top 3 shown as large cards with rank colours (S rank gold, National Level purple glow).
+  - Below that, a list of the top 100 with ↑/↓ change since last week, and your own position pinned at the bottom.
+  - A System popup appears when you move up, e.g. "Your ranking has risen to #4,812."
+  - Tapping a hunter opens a public profile with their avatar, rank, stats and shadow count.
+- **Avatar:** 5 silhouette stages driven by rank and total stats, with layered CSS/SVG aura effects that grow stronger with rank
+
+### 7b. Running costs and how to cut them (saved as `docs/COSTS.md`)
+**Assumptions:**
+- Firebase Blaze (pay-as-you-go) list prices as last known; check them in the Firebase pricing calculator before launch.
+- 30% of monthly active users (MAU) use the app on a given day.
+- After the cost cuts below, each daily user causes about 40 Firestore reads, 15 writes and 12 function calls a day.
+
+**Fixed costs:**
+- Apple Developer **$99/yr**, recovered by making the iOS app **paid at $1.99**; about 59 sales a year cover it.
+- Google Play **$25 once**; the Android app is free.
+- A domain on Cloudflare, about **$10/yr**.
+
+**Monthly infrastructure cost (estimate)**
+| | 1k MAU | 10k MAU | 100k MAU |
+|---|---|---|---|
+| Firestore (reads, writes, storage) | $0 (free tier) | ~$3 | ~$45 |
+| Cloud Functions (calls + compute) | $0 | ~$2 | ~$25 |
+| Web hosting + bandwidth (Cloudflare Pages) | $0 | $0 | $0 |
+| Cloudflare Worker API proxy | $0 (free 100k req/day) | $0 | ~$5 (Workers Paid; 100k MAU is about 360k calls a day) |
+| Cloud Storage (GPS tracks, weigh-in photos) | $0 | ~$1 | ~$8 |
+| Push notifications (FCM), on-device rep counting, GPS, health data, Google sign-in, App Check (Play Integrity / App Attest) | $0 | $0 | $0 |
+| **Total with the cuts** | **≈ $0–1** | **≈ $6–10** | **≈ $85–95** |
+| *Without the cuts (phone sign-in by SMS, Google Maps, model served from Firebase Hosting, raw leaderboard reads, no abuse limits)* | *~$30* | *~$300* | *~$3,000+* |
+
+**What makes it expensive, and the cheaper way to get the same experience:**
+1. **Sign-in: Google OAuth only.** It is free, and Firebase Auth's free tier covers 50k MAU. There is no SMS, which would cost about $0.01–0.05 per text and was the largest risk. Inside the app, sign-in happens natively in the shell, because Google blocks WebView sign-in.
+2. **Maps:** the route is drawn as a **stylised SVG "dungeon map"** from the encoded track. It costs $0 and fits the manhwa look better than map tiles. No Google Maps and no tile provider.
+3. **Rep counting on the phone:**
+   - Rep counting runs entirely **on the phone** (MediaPipe), so it costs $0 per rep, and the camera image never leaves the device.
+   - It uses the *lite* model (about 5 MB), served from **Cloudflare Pages** with long cache headers.
+   - A service worker caches it, so each user downloads it once.
+4. **Leaderboard: one document per view.**
+   - The scheduled function `refreshLeaderboard` writes the **top 100 into one document every 10 minutes** (`leaderboard/global`, `leaderboard/country_{cc}`, `leaderboard/weekly`). Each page view is **1 read** instead of 100.
+   - Your own position uses a `count()` query, which is billed per 1,000 matching entries, and is cached for an hour.
+5. **Daily reset and emergency quests:** query only `nextResetAt <= now` (indexed) rather than scanning every hunter each hour.
+6. **Static catalogs** (exercises, equipment, gear, bosses, feedback chips) are bundled as JSON in the web build, so reading them costs nothing. The secret catalogs (hidden quests, loot tables) are loaded once per function instance and kept in memory.
+7. **Fewer documents:** each day's quest, loads and progress live in one document each. Progress is sent **per set or session, not per rep**.
+8. **GPS tracks:** encode them as compressed polylines and store them in **Cloud Storage**, not Firestore. The function checks the track from the request body.
+9. **Client caching:** Firestore's persistent local cache plus a TanStack Query `staleTime`, so screens don't read the same data again.
+10. **Functions settings:**
+    - v2 with **concurrency** (one instance serves many requests), 256 MB memory, minimum instances 0.
+    - Region `asia-south1`, close to users.
+11. **Presence:** write only when the user's 5 km square changes, or every 30 minutes. A Firestore TTL policy deletes old entries.
+12. **Abuse protection: Cloudflare and App Check together.**
+    - **Cloudflare first:**
+      - WAF and bot protection on the domain.
+      - **Rate-limiting rules** on `api.<domain>`, for example 60 calls a minute per IP. The Worker also limits each uid, for example 10 a minute on `submit*` calls.
+      - Floods are stopped at Cloudflare, so they never reach Firebase billing.
+    - **Then App Check:** `enforceAppCheck: true` on every callable.
+      - In the app, tokens come natively (Play Integrity / App Attest) and are passed over the bridge.
+      - In a browser, they come from reCAPTCHA v3.
+      - A request without a valid token is rejected even when it skips Cloudflare and calls the function URL directly.
+    - **Budget alerts** at $10, $50 and $200, plus a Cloudflare usage alert.
+13. **Art:** layered SVG/CSS avatars and auras instead of a hand-drawn illustration per stage. This saves a one-off cost of about $500–2,000 for commissioned art.
+
+### 8. Verification
+- **`progression.ts` unit tests:**
+  - BMI band edges (18.4, 18.5, 24.9, 25, 29.9, 30)
+  - Low-impact users never get jog or run quests
+  - Steps up by level within a phase
+  - A phase is locked until its trial passes
+  - Two missed days step the target down
+  - Only unlocked and owned equipment is used, otherwise the bodyweight alternative
+  - Weight goes up after 2 successful sessions and down after 2 failures
+  - Awakening Week targets are 60% with ×3 XP, then on day 8 targets return to full and the steeper level curve starts
+  - Fast early levels don't raise training difficulty (`trainedDaysInPhase` limits it)
+- **Overachievement and loot tests:**
+  - 2× verified gives a box; manual entry, low-impact mode, Awakening Week, pain in the last 48 hours, or a third time in a week do not
+  - The 5th Overachievement guarantees a Blessed box
+  - Loot-table odds over 10,000 rolls
+- **Hidden-quest tests:** each condition fires exactly once, and clients can't read the catalog (rules test)
+- **Nearby tests:**
+  - Under-18 and not-opted-in users never appear
+  - Exact coordinates are never stored (check the `presence` documents)
+  - Blocked users are left out
+  - Party-run overlap with matching and non-matching GPS track fixtures
+- **`feedbackRules.ts` tests:**
+  - Each chip produces the expected adjustment
+  - Red-flag chips stop the next quest and show no gear
+  - The same pain 3 days in a row raises the alert
+  - Gear is matched by chip, BMI band and phase
+- **Verification tests:**
+  - Unit tests for `submitCardio` with recorded GPS fixtures: a real walk passes; driving, a teleport, a mocked track and a route with no steps are all rejected.
+  - Rep-counter tests that replay recorded pose-landmark JSON (good and bad push-up and squat clips).
+  - Unit tests for the rep timing checks and the load sanity limits.
+- `pnpm test`: mocha tests for every callable against the emulators, covering level-up maths, penalty trigger and clear, raid timing (a raid can't be claimed early by changing the device clock) and the rules denying direct writes. Also test `syncRanking` (power maths), `getMyRank` with seeded hunters, the weekly snapshot and reset, and that a `flagged` hunter is excluded.
+- Run `pnpm build` in `web/` to confirm the static export to `out/` succeeds (it fails if anything server-only slipped in).
+- `pnpm dev` with the Firebase emulators: play one full day in the browser (do the onboarding and check the BMI and plan shown, complete the 1 km walk quest, level up, allocate points, miss a day using a time-shifted `dailyReset`, clear the penalty).
+- Cypress test of that same flow.
+- **Shell:** run `flutter analyze && flutter test`, then `flutter run --flavor dev -t lib/main_dev.dart` on a real device against the dev Pages site. Check that:
+  - native Google sign-in signs the web app in, and the App Check token reaches the web app (a callable succeeds through `api.<domain>`; a call without the token is rejected)
+  - the bridge handshake, haptics, step sync and the scheduled Penalty notification all work. Also do a real 1 km walk with the screen locked and compare the distance with a phone's built-in fitness app, and count 20 camera push-ups to check the counter is right.
+- **Build order:** see "Development phases" at the top. Each phase runs only the checks above that belong to the sections it builds.

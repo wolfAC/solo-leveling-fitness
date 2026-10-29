@@ -1,0 +1,99 @@
+"use client";
+
+import { notFound } from "next/navigation";
+
+import { Hl, SystemWindow, type Era } from "@/components/system/SystemWindow";
+import {
+  DailyQuestWindow,
+  ItemAcquiredWindow,
+  LevelUpWindow,
+  PenaltyQuestWindow,
+  QuestNoticeWindow,
+  StatusWindow,
+} from "@/components/system/windows";
+
+// Dev-only page for checking every System component against the reference
+// crops (docs/PLAN.md → 7a). It is left out of production builds.
+export default function SystemGalleryPage() {
+  if (process.env.NODE_ENV === "production") notFound();
+
+  return (
+    <main className="mx-auto max-w-6xl px-4 py-10">
+      <h1 className="mb-8 text-xl font-semibold">System gallery</h1>
+      <div className="grid gap-12 md:grid-cols-2">
+        <EraColumn era="awakened" label="Awakened (ranks E–C)" />
+        <EraColumn era="monarch" label="Monarch (B rank and up)" />
+      </div>
+    </main>
+  );
+}
+
+function EraColumn({ era, label }: { era: Era; label: string }) {
+  return (
+    <section data-era={era} className="space-y-10">
+      <h2 className="text-sm tracking-widest text-sys-blue uppercase">{label}</h2>
+
+      <QuestNoticeWindow era={era}>
+        <p>
+          [You have acquired the qualifications to be a <Hl tone="green">&quot;Player&quot;</Hl>. Will you
+          accept?]
+        </p>
+      </QuestNoticeWindow>
+
+      <DailyQuestWindow
+        era={era}
+        name="Train to become a formidable combatant"
+        fractionLeft={era === "awakened" ? 0.8 : 0.2}
+        goals={[
+          { label: "Push-ups", done: 34, target: 100 },
+          { label: "Sit-ups", done: 100, target: 100 },
+          { label: "Squats", done: 0, target: 100 },
+          { label: "Run", done: 3, target: 10, unit: "KM" },
+        ]}
+      />
+
+      <LevelUpWindow era={era} level={12} />
+
+      <PenaltyQuestWindow
+        era={era}
+        task="Walk 2,000 steps before the time runs out."
+        allottedHours={4}
+        msLeft={3 * 3600_000 + 59 * 60_000 + 57_000}
+      />
+
+      <StatusWindow
+        era={era}
+        stats={{
+          name: "Hunter",
+          job: "None",
+          title: "Wolf Slayer",
+          level: 12,
+          fatigue: 0,
+          hp: 560,
+          mp: 120,
+          strength: 24,
+          agility: 18,
+          sense: 12,
+          vitality: 20,
+          intelligence: 10,
+          freePoints: 3,
+        }}
+        onAllocate={() => {}}
+      />
+
+      <ItemAcquiredWindow
+        era={era}
+        item="Dumbbells"
+        rarity="uncommon"
+        description="[Unlocks goblet squats, presses, rows and curls.]"
+      />
+
+      <SystemWindow era={era} bare>
+        <p>[Shadow extraction successful.]</p>
+        <p className="mt-2">
+          <Hl tone="purple">Rank: Standard</Hl>
+        </p>
+      </SystemWindow>
+    </section>
+  );
+}

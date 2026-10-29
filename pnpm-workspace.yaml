@@ -1,0 +1,14 @@
+packages:
+  - web
+  - functions
+
+# pnpm refuses to install while any dependency build script is undecided.
+allowBuilds:
+  # Native binaries: tsx (tests) runs on esbuild; @parcel/watcher backs file watching.
+  esbuild: true
+  "@parcel/watcher": true
+  # Optional postinstall steps the app doesn't use.
+  "@firebase/util": false
+  protobufjs: false
+  sharp: false
+  unrs-resolver: false

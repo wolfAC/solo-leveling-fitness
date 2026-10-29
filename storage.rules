@@ -1,0 +1,11 @@
+rules_version = '2';
+
+// GPS tracks and weigh-in photos are written by functions only.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /hunters/{uid}/{allPaths=**} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+  }
+}

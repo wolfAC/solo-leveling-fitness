@@ -1,0 +1,114 @@
+@import "tailwindcss";
+
+/*
+ * System-window palette, measured from the manhwa (reference/ui-index.md →
+ * Design tokens). The window chrome reads semantic `--win-*` variables, and
+ * `data-era` swaps them: "awakened" is the early blue window (ranks E–C),
+ * "monarch" the later dark navy one with cyan glow (B rank and up).
+ */
+:root {
+  --sys-panel: #366bbb;
+  --sys-panel-edge: #28538f;
+  --sys-border: #54b2dc;
+  --sys-border-dim: #3d89b7;
+  --sys-line-peak: #5ecbfa;
+  --sys-blue: #4194d1;
+  --sys-text: #ffffff;
+  --sys-green: #61c68c;
+  --sys-gold: #cfc075;
+  --sys-purple-hl: #be71c1;
+  --penalty-red: #b51e2d;
+  --penalty-red-bright: #ff5a6a; /* lifted from #b51e2d so it stays readable on the blue panel */
+  --item-glow-green: #91fda1;
+
+  --sys-panel-dark: #011e55;
+  --sys-panel-deep: #011434;
+  --sys-rim: #2a5791;
+  --sys-glow: #26d6fb;
+  --sys-border-late: #7ac8df;
+
+  --rank-gold: #e9bb35;
+  --shadow-purple: #8764a6;
+  --shadow-purple-hl: #d59df0;
+  --gate-blue: #3cbdf4;
+  --gate-red: #e6475b;
+
+  --void: #05070d;
+}
+
+[data-era="awakened"],
+:root {
+  --win-fill: var(--sys-panel);
+  --win-fill-edge: var(--sys-panel-edge);
+  --win-ornament: var(--sys-border);
+  --win-ornament-dim: var(--sys-border-dim);
+  --win-rule-peak: var(--sys-line-peak);
+  --win-halo: rgb(54 107 187 / 0.6);
+  --win-text-glow: none;
+  --win-ornament-glow: none;
+  --win-opacity: 0.86;
+}
+
+[data-era="monarch"] {
+  --win-fill: var(--sys-panel-dark);
+  --win-fill-edge: var(--sys-panel-deep);
+  --win-ornament: var(--sys-border-late);
+  --win-ornament-dim: var(--sys-rim);
+  --win-rule-peak: var(--sys-glow);
+  --win-halo: rgb(38 214 251 / 0.45);
+  --win-text-glow: 0 0 6px rgb(38 214 251 / 0.75);
+  --win-ornament-glow: drop-shadow(0 0 3px var(--sys-glow));
+  --win-opacity: 0.92;
+}
+
+@theme inline {
+  --color-sys-text: var(--sys-text);
+  --color-sys-green: var(--sys-green);
+  --color-sys-gold: var(--sys-gold);
+  --color-sys-purple: var(--sys-purple-hl);
+  --color-sys-blue: var(--sys-blue);
+  --color-sys-glow: var(--sys-glow);
+  --color-penalty: var(--penalty-red-bright);
+  --color-rank-gold: var(--rank-gold);
+  --color-shadow: var(--shadow-purple);
+  --color-void: var(--void);
+  --font-sans: var(--font-exo);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--void);
+  color: var(--sys-text);
+  font-family: var(--font-exo), system-ui, sans-serif;
+}
+
+/* Window opening: a quick scale-up with a cyan flash on the rules
+   (ui-index.md → Motion → Open). */
+@keyframes sys-open {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes sys-rule-flash {
+  0% {
+    opacity: 0.2;
+    filter: brightness(2.2);
+  }
+  100% {
+    opacity: 1;
+    filter: brightness(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sys-animate,
+  .sys-animate * {
+    animation: none !important;
+  }
+}

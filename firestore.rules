@@ -1,0 +1,21 @@
+rules_version = '2';
+
+// Every write goes through Cloud Functions (docs/PLAN.md → Cheating). Clients
+// may only read their own hunter documents and the public leaderboard.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /hunters/{uid}/{document=**} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    match /leaderboard/{board} {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
