@@ -3,7 +3,7 @@
 import { httpsCallable } from "firebase/functions";
 
 import { firebase } from "@/lib/firebase";
-import type { Activity, BmiBand, Rank, StatName } from "@/lib/game";
+import type { Activity, BmiBand, PenaltyState, Rank, StatName } from "@/lib/game";
 
 function call<In, Out>(name: string) {
   return async (data: In): Promise<Out> => (await httpsCallable<In, Out>(firebase().functions, name)(data)).data;
@@ -47,6 +47,36 @@ export const submitQuestProgress = call<{ date: string; taskId: string; amount: 
 );
 
 export const allocateStats = call<{ stat: StatName; points: number }, Record<StatName, number>>("allocateStats");
+
+export const enterPenaltyZone = call<Record<string, never>, PenaltyState>("enterPenaltyZone");
+
+export type PenaltyResult =
+  | { outcome: "progress"; done: number; target: number }
+  | { outcome: "cleared" }
+  | { outcome: "failed"; xpLost: number };
+
+export const submitPenaltyProgress = call<{ amount: number }, PenaltyResult>("submitPenaltyProgress");
+
+export type Severity = "mild" | "moderate" | "sharp";
+
+export interface FeedbackResult {
+  adjustments: {
+    factors: Record<"cardio" | "lower" | "upper" | "core", number>;
+    forceWalk: boolean;
+    swaps: Record<string, string>;
+  } | null;
+  tips: string[];
+  gear: string[];
+  stop: { reason: "red-flag" | "repeated-pain"; chipIds: string[] } | null;
+}
+
+export const submitFeedback = call<{ date: string; answers: { chipId: string; severity: Severity }[] }, FeedbackResult>(
+  "submitFeedback",
+);
+
+export const trackGearClick = call<{ gearId: string; source: "status-check" | "gear-page" }, { ok: true }>(
+  "trackGearClick",
+);
 
 /** Emulator only: moves the server clock forward a day and runs the reset. */
 export const devAdvanceDay = call<Record<string, never>, { now: number }>("devAdvanceDay");

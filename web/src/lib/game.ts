@@ -30,6 +30,18 @@ export interface Hunter {
     lowImpact: boolean;
   };
   program: { phase: number; lowImpact: boolean; slowStart: boolean };
+  penalty: PenaltyState | null;
+  lastPenalty: { result: "cleared" | "failed"; xpLost: number; at: number } | null;
+  safetyStop: { reason: "red-flag" | "repeated-pain"; chipIds: string[]; date: string } | null;
+  suggestedGear: string[];
+}
+
+export interface PenaltyState {
+  status: "pending" | "active";
+  issuedFor: string;
+  task: { label: string; target: number; unit: "reps" | "km"; done: number };
+  startedAt: number | null;
+  endsAt: number | null;
 }
 
 export interface QuestTask {
@@ -47,9 +59,18 @@ export interface Quest {
   phase: number;
   awakeningDay: number | null;
   tasks: QuestTask[];
-  status: "active" | "completed" | "failed";
+  status: "active" | "completed" | "failed" | "rest";
+  feedbackSubmitted: boolean;
   xpEarned: number;
 }
+
+/** Status Check category each quest task trains (functions/src/program/progression.ts). */
+export const TASK_CATEGORY: Record<string, string> = {
+  cardio: "cardio",
+  pushups: "upper",
+  situps: "core",
+  squats: "lower",
+};
 
 /** BMI for the onboarding readout; the server recomputes it. */
 export function bmi(heightCm: number, weightKg: number): number {

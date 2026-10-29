@@ -5,6 +5,7 @@ import type { Schema } from "jsonschema";
 import { hunterRef } from "../lib/admin.js";
 import { validate } from "../lib/validate.js";
 import { STAT_NAMES, type HunterDoc, type StatName } from "./model.js";
+import { assertNoPenalty } from "./penalty.js";
 
 interface AllocateInput {
   stat: StatName;
@@ -30,6 +31,7 @@ export async function allocateStats(db: Firestore, uid: string, data: unknown): 
     const snap = await tx.get(ref);
     if (!snap.exists) throw new HttpsError("failed-precondition", "Awaken first.");
     const hunter = snap.data() as HunterDoc;
+    assertNoPenalty(hunter);
     if (input.points > hunter.freePoints) {
       throw new HttpsError("failed-precondition", "Not enough ability points.");
     }

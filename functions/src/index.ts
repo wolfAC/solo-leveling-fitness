@@ -3,6 +3,8 @@ import { HttpsError, onCall, type CallableRequest } from "firebase-functions/v2/
 import { onSchedule } from "firebase-functions/v2/scheduler";
 
 import { completeAwakening as awaken } from "./hunters/awakening.js";
+import { submitFeedback as checkStatus, trackGearClick as logGearClick } from "./hunters/feedback.js";
+import { enterPenaltyZone as enterZone, expirePenalties, submitPenaltyProgress as logPenalty } from "./hunters/penalty.js";
 import { submitQuestProgress as logProgress } from "./hunters/progress.js";
 import { resetHunter, runDailyReset } from "./hunters/reset.js";
 import { allocateStats as allocate } from "./hunters/stats.js";
@@ -37,9 +39,33 @@ export const allocateStats = onCall(async (request) => {
   return allocate(adminDb(), requireUid(request), request.data);
 });
 
-/** Hourly: roll over every hunter whose local midnight has passed. */
+export const enterPenaltyZone = onCall(async (request) => {
+  const db = adminDb();
+  return enterZone(db, requireUid(request), await serverNow(db));
+});
+
+export const submitPenaltyProgress = onCall(async (request) => {
+  const db = adminDb();
+  return logPenalty(db, requireUid(request), request.data, await serverNow(db));
+});
+
+export const submitFeedback = onCall(async (request) => {
+  const db = adminDb();
+  return checkStatus(db, requireUid(request), request.data, await serverNow(db));
+});
+
+export const trackGearClick = onCall(async (request) => {
+  const db = adminDb();
+  await logGearClick(db, requireUid(request), request.data, await serverNow(db));
+  return { ok: true };
+});
+
+/** Hourly: fail expired penalties, then roll over hunters whose local midnight has passed. */
 export const dailyReset = onSchedule({ schedule: "every 60 minutes", timeoutSeconds: 540 }, async () => {
-  await runDailyReset(adminDb(), Date.now());
+  const db = adminDb();
+  const now = Date.now();
+  await expirePenalties(db, now);
+  await runDailyReset(db, now);
 });
 
 /**
@@ -50,6 +76,7 @@ export const devAdvanceDay = onCall(async (request) => {
   if (!isEmulator) throw new HttpsError("permission-denied", "Only available in the emulator.");
   const db = adminDb();
   const now = await advanceClock(db, 86_400_000);
+  await expirePenalties(db, now);
   await resetHunter(db, requireUid(request), now);
   return { now };
 });

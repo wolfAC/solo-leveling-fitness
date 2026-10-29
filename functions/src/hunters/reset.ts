@@ -3,8 +3,9 @@ import type { Firestore } from "firebase-admin/firestore";
 import { hunterRef, questRef } from "../lib/admin.js";
 import { localDateKey, nextLocalMidnight } from "../lib/time.js";
 import { xpToNext } from "../program/leveling.js";
-import type { HunterDoc, QuestDoc } from "./model.js";
-import { buildQuest } from "./quests.js";
+import { penaltyTask } from "../program/penalty.js";
+import type { HunterDoc, PenaltyState, QuestDoc } from "./model.js";
+import { buildQuest, buildRestDay } from "./quests.js";
 
 const BATCH = 200;
 
@@ -39,12 +40,20 @@ export async function resetHunter(db: Firestore, uid: string, now: number): Prom
     const today = localDateKey(hunter.timezone, now);
 
     let { missedStreak, streak } = hunter;
+    let penalty = hunter.penalty ?? null;
+    let awakeningMissForgiven = hunter.awakeningMissForgiven ?? false;
+
     if (old?.status === "active") {
-      // Phase 2 turns this into the Penalty Zone; for now a miss only
-      // breaks the streak and counts toward stepping targets back.
       tx.update(oldRef, { status: "failed" });
       missedStreak += 1;
       streak = 0;
+      if (old.awakeningDay !== null && !awakeningMissForgiven) {
+        // Awakening Week forgives the first missed day.
+        awakeningMissForgiven = true;
+      } else if (!penalty) {
+        // One penalty at a time; a second miss doesn't stack another.
+        penalty = issuePenalty(hunter, old.date);
+      }
     }
     // Whole days with no quest at all (the reset was late) count as misses.
     const skipped = daysBetween(hunter.currentQuestDate, today) - 1;
@@ -54,7 +63,7 @@ export async function resetHunter(db: Firestore, uid: string, now: number): Prom
     }
 
     const updated = { ...hunter, missedStreak, streak, currentQuestDate: today };
-    const quest = buildQuest(updated, today, now);
+    const quest = hunter.safetyStop ? buildRestDay(updated, today, now) : buildQuest(updated, today, now);
     tx.set(questRef(db, uid, today), quest);
     tx.update(hRef, {
       // The curve steepens when Awakening Week ends.
@@ -63,8 +72,23 @@ export async function resetHunter(db: Firestore, uid: string, now: number): Prom
       streak,
       currentQuestDate: today,
       nextResetAt: nextLocalMidnight(hunter.timezone, now),
+      awakeningMissForgiven,
+      penalty,
+      // Adjustments and safety stops apply to one day only.
+      nextAdjustments: null,
+      safetyStop: null,
     });
   });
+}
+
+function issuePenalty(hunter: HunterDoc, missedDate: string): PenaltyState {
+  return {
+    status: "pending",
+    issuedFor: missedDate,
+    task: { ...penaltyTask(hunter.program), done: 0 },
+    startedAt: null,
+    endsAt: null,
+  };
 }
 
 function daysBetween(from: string, to: string): number {

@@ -1,6 +1,8 @@
 import type { BmiBand } from "../program/bmi.js";
 import type { Rank } from "../program/leveling.js";
-import type { Activity, ProgramState, QuestTask } from "../program/progression.js";
+import type { SafetyStop } from "../program/feedbackRules.js";
+import type { PenaltyTask } from "../program/penalty.js";
+import type { Activity, ProgramState, QuestAdjustments, QuestTask } from "../program/progression.js";
 import type { FirstTimeKey, Verification } from "../program/rewards.js";
 
 export type StatName = "strength" | "agility" | "sense" | "vitality" | "intelligence";
@@ -30,6 +32,23 @@ export interface HunterDoc {
   /** UTC ms of the hunter's next local midnight; `dailyReset` queries on it. */
   nextResetAt: number;
   firstTime: Record<FirstTimeKey, boolean>;
+  /** Awakening Week forgives the first missed day (§4). */
+  awakeningMissForgiven: boolean;
+
+  /** Penalty Zone for a missed quest; blocks XP and stat points until survived. */
+  penalty: PenaltyState | null;
+  /** Mirrors `penalty.endsAt` while active, so the hourly sweep can query it. */
+  penaltyEndsAt: number | null;
+  lastPenalty: { result: "cleared" | "failed"; xpLost: number; at: number } | null;
+
+  /** Changes from the last Status Check, used once by the next quest. */
+  nextAdjustments: QuestAdjustments | null;
+  /** Red flag or repeated pain: the next day is a rest day and penalties pause. */
+  safetyStop: (SafetyStop & { date: string }) | null;
+  /** Pain chips from the last three Status Checks, newest first. */
+  recentPain: { date: string; chips: string[] }[];
+  /** Gear suggested by recent Status Checks, newest first. */
+  suggestedGear: string[];
 
   profile: {
     heightCm: number;
@@ -52,13 +71,24 @@ export interface QuestTaskState extends QuestTask {
   verification: Verification;
 }
 
+export interface PenaltyState {
+  status: "pending" | "active";
+  /** Date of the missed quest. */
+  issuedFor: string;
+  task: PenaltyTask & { done: number };
+  startedAt: number | null;
+  endsAt: number | null;
+}
+
 /** `hunters/{uid}/dailyQuests/{YYYY-MM-DD}`. */
 export interface QuestDoc {
   date: string;
   phase: number;
   awakeningDay: number | null;
   tasks: QuestTaskState[];
-  status: "active" | "completed" | "failed";
+  /** "rest" is a safety-stop day: no tasks, never a miss. */
+  status: "active" | "completed" | "failed" | "rest";
+  feedbackSubmitted: boolean;
   xpEarned: number;
   createdAt: number;
   completedAt: number | null;

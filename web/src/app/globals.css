@@ -112,3 +112,52 @@ body {
     animation: none !important;
   }
 }
+
+/* Penalty Zone takeover (docs/PLAN.md → §7): red void, scanlines and an
+   RGB-split jitter on the window, like the glitch panels in ch 10. */
+.penalty-zone {
+  background:
+    repeating-linear-gradient(0deg, rgb(0 0 0 / 0.25) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 50% 35%, #6e0a1c 0%, #2a050d 50%, #070103 100%);
+}
+
+.penalty-zone .penalty-glitch {
+  animation: penalty-jitter 3.2s steps(1) infinite;
+}
+
+@keyframes penalty-jitter {
+  0%,
+  86%,
+  100% {
+    transform: none;
+    filter: none;
+  }
+  88% {
+    transform: translate(-3px, 1px);
+    filter: drop-shadow(3px 0 0 rgb(255 40 60 / 0.8)) drop-shadow(-3px 0 0 rgb(40 220 255 / 0.6));
+  }
+  91% {
+    transform: translate(2px, -2px) skewX(-2deg);
+    filter: drop-shadow(-2px 0 0 rgb(255 40 60 / 0.8)) drop-shadow(2px 0 0 rgb(40 220 255 / 0.6));
+  }
+  94% {
+    transform: translate(-1px, 0);
+    filter: none;
+  }
+}
+
+@keyframes penalty-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .penalty-zone .penalty-glitch {
+    animation: none;
+  }
+}

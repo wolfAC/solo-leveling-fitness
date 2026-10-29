@@ -90,6 +90,25 @@ function defaultPushups(band: BmiBand): number {
   return 5;
 }
 
+export type AdjustCategory = "cardio" | "lower" | "upper" | "core";
+
+/** Status Check changes applied when the next quest is built (§4b). */
+export interface QuestAdjustments {
+  factors: Record<AdjustCategory, number>;
+  /** Cardio is walked, whatever the phase. */
+  forceWalk: boolean;
+  /** Task id → replacement label, e.g. knuckle push-ups for wrist pain. */
+  swaps: Record<string, string>;
+}
+
+/** Which body area each task trains, for Status Check chips and adjustments. */
+export const TASK_CATEGORY: Record<string, AdjustCategory> = {
+  cardio: "cardio",
+  pushups: "upper",
+  situps: "core",
+  squats: "lower",
+};
+
 export interface QuestInputs {
   program: ProgramState;
   trainedDaysInPhase: number;
@@ -97,6 +116,8 @@ export interface QuestInputs {
   awakeningDay: number | null;
   /** Days missed in a row before today. */
   missedStreak: number;
+  /** From yesterday's Status Check, if it changed anything. */
+  adjustments?: QuestAdjustments | null;
 }
 
 export type TaskKind = "cardio" | "strength";
@@ -116,27 +137,32 @@ export function dailyQuest(input: QuestInputs): QuestTask[] {
     (input.awakeningDay !== null ? AWAKENING_TARGET_FACTOR : 1) *
     (input.missedStreak >= 2 ? MISSED_STEP_BACK_FACTOR : 1);
 
+  const adjust = (category: AdjustCategory) => input.adjustments?.factors[category] ?? 1;
+  const swapped = (id: string, label: string) => input.adjustments?.swaps[id] ?? label;
+
   const phase = CARDIO_PHASES[program.phase];
   const minKm = program.phase === 1 && program.slowStart ? SLOW_START_KM : phase.minKm;
   const rampDays = program.slowStart ? SLOW_RAMP_DAYS : RAMP_DAYS;
   const ramp = Math.min(1, trainedDaysInPhase / rampDays);
-  const km = Math.max(0.3, roundTenth((minKm + (phase.maxKm - minKm) * ramp) * factor));
+  const km = Math.max(0.3, roundTenth((minKm + (phase.maxKm - minKm) * ramp) * factor * adjust("cardio")));
 
   // +10% every 6 trained days, capped at the manhwa's 100.
   const repGrowth = 1 + 0.1 * Math.floor(trainedDaysInPhase / 6);
-  const reps = (base: number) => Math.max(1, Math.min(REP_CAP, Math.round(base * repGrowth * factor)));
+  const reps = (base: number, category: AdjustCategory) =>
+    Math.max(1, Math.min(REP_CAP, Math.round(base * repGrowth * factor * adjust(category))));
+  const cardioLabel = input.adjustments?.forceWalk && phase.mode !== "walk" ? "Walk" : phase.label;
 
   return [
-    { id: "cardio", kind: "cardio", label: phase.label, target: km, unit: "km" },
+    { id: "cardio", kind: "cardio", label: cardioLabel, target: km, unit: "km" },
     {
       id: "pushups",
       kind: "strength",
-      label: program.phase < 3 ? "Knee push-ups" : "Push-ups",
-      target: reps(program.baseReps.pushups),
+      label: swapped("pushups", program.phase < 3 ? "Knee push-ups" : "Push-ups"),
+      target: reps(program.baseReps.pushups, "upper"),
       unit: "reps",
     },
-    { id: "situps", kind: "strength", label: "Sit-ups", target: reps(program.baseReps.situps), unit: "reps" },
-    { id: "squats", kind: "strength", label: "Squats", target: reps(program.baseReps.squats), unit: "reps" },
+    { id: "situps", kind: "strength", label: swapped("situps", "Sit-ups"), target: reps(program.baseReps.situps, "core"), unit: "reps" },
+    { id: "squats", kind: "strength", label: swapped("squats", "Squats"), target: reps(program.baseReps.squats, "lower"), unit: "reps" },
   ];
 }
 

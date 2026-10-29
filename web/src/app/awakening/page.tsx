@@ -28,26 +28,36 @@ const ACTIVITY_OPTIONS: { value: Activity; label: string }[] = [
 
 export default function AwakeningPage() {
   const router = useRouter();
-  // Held above the gate: once the server creates the hunter, the gate would
-  // otherwise redirect home before the player sees the reveal.
+  // Held above the gate: the hunter document can arrive (via the live
+  // listener) before the callable returns, and the gate would then redirect
+  // home before the player sees the reveal. Redirects stay off from the tap.
+  const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<AwakeningResult | null>(null);
 
   return (
-    <HunterGate need={result ? "any" : "no-hunter"}>
+    <HunterGate need={submitting || result ? "any" : "no-hunter"}>
       {({ user }) =>
         result ? (
           <main className="flex flex-1 flex-col justify-center px-4 py-10">
             <PlanReveal result={result} onBegin={() => router.replace("/")} />
           </main>
         ) : (
-          <Awakening defaultName={user.displayName ?? ""} onAwakened={setResult} />
+          <Awakening defaultName={user.displayName ?? ""} onSubmitting={setSubmitting} onAwakened={setResult} />
         )
       }
     </HunterGate>
   );
 }
 
-function Awakening({ defaultName, onAwakened }: { defaultName: string; onAwakened: (r: AwakeningResult) => void }) {
+function Awakening({
+  defaultName,
+  onSubmitting,
+  onAwakened,
+}: {
+  defaultName: string;
+  onSubmitting: (submitting: boolean) => void;
+  onAwakened: (r: AwakeningResult) => void;
+}) {
   const [step, setStep] = useState<Step>("body");
   const [form, setForm] = useState<AwakeningInput>({
     displayName: defaultName.slice(0, 24),
@@ -63,7 +73,14 @@ function Awakening({ defaultName, onAwakened }: { defaultName: string; onAwakene
   });
   const set = (patch: Partial<AwakeningInput>) => setForm((f) => ({ ...f, ...patch }));
 
-  const submit = useMutation({ mutationFn: () => completeAwakening(form) });
+  const submit = useMutation({
+    mutationFn: () => {
+      onSubmitting(true);
+      return completeAwakening(form);
+    },
+    onSuccess: onAwakened,
+    onError: () => onSubmitting(false),
+  });
   const value = bmi(form.heightCm, form.weightKg);
   const band = bmiBand(value);
   const anySafetyYes = Object.values(form.safety).some(Boolean);
@@ -250,7 +267,7 @@ function Awakening({ defaultName, onAwakened }: { defaultName: string; onAwakene
             <SystemButton onClick={() => setStep("baseline")}>Back</SystemButton>
             <SystemButton
               primary
-              onClick={() => !submit.isPending && submit.mutate(undefined, { onSuccess: onAwakened })}
+              onClick={() => !submit.isPending && submit.mutate()}
             >
               {submit.isPending ? "Awakening…" : "Awaken"}
             </SystemButton>

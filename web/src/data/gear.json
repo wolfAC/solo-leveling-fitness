@@ -1,0 +1,151 @@
+{
+  "classes": [
+    { "id": "tank", "label": "Tank" },
+    { "id": "fighter", "label": "Fighter" },
+    { "id": "assassin", "label": "Assassin" },
+    { "id": "ranger", "label": "Ranger" },
+    { "id": "healer", "label": "Healer" }
+  ],
+  "items": [
+    {
+      "id": "shoe-max-cushion",
+      "name": "Max-cushion running shoe",
+      "category": "shoes",
+      "hunterClass": "tank",
+      "rarity": "rare",
+      "description": "Thick, soft midsole that absorbs impact on every step.",
+      "triggers": { "chips": ["knee-pain", "shin-pain", "legs-sore", "knee-discomfort"], "bmiBands": ["obese"], "minPhase": null },
+      "imageUrl": null, "sponsored": false, "sponsorId": null, "affiliateUrl": null
+    },
+    {
+      "id": "shoe-stability",
+      "name": "Stability running shoe",
+      "category": "shoes",
+      "hunterClass": "fighter",
+      "rarity": "rare",
+      "description": "Firm arch support that stops the foot rolling inward.",
+      "triggers": { "chips": ["foot-arch-pain", "knee-pain"], "bmiBands": [], "minPhase": null },
+      "imageUrl": null, "sponsored": false, "sponsorId": null, "affiliateUrl": null
+    },
+    {
+      "id": "shoe-tempo",
+      "name": "Lightweight tempo shoe",
+      "category": "shoes",
+      "hunterClass": "assassin",
+      "rarity": "epic",
+      "description": "Light and responsive, for faster runs once the base is built.",
+      "triggers": { "chips": ["cardio-easy"], "bmiBands": [], "minPhase": 5 },
+      "imageUrl": null, "sponsored": false, "sponsorId": null, "affiliateUrl": null
+    },
+    {
+      "id": "shoe-trail",
+      "name": "Trail shoe",
+      "category": "shoes",
+      "hunterClass": "ranger",
+      "rarity": "rare",
+      "description": "Grippy outsole and toe guard for park and trail routes.",
+      "triggers": { "chips": [], "bmiBands": [], "minPhase": null },
+      "imageUrl": null, "sponsored": false, "sponsorId": null, "affiliateUrl": null
+    },
+    {
+      "id": "recovery-insoles",
+      "name": "Recovery slides / insoles",
+      "category": "shoes",
+      "hunterClass": "healer",
+      "rarity": "uncommon",
+      "description": "Cushioned arch support for walking around after training.",
+      "triggers": { "chips": ["blisters", "foot-arch-pain"], "bmiBands": [], "minPhase": null },
+      "imageUrl": null, "sponsored": false, "sponsorId": null, "affiliateUrl": null
+    },
+    {
+      "id": "wrist-wraps",
+      "name": "Wrist wraps",
+      "category": "support",
+      "hunterClass": "fighter",
+      "rarity": "uncommon",
+      "description": "Keeps the wrist stacked under load.",
+      "triggers": { "chips": ["wrist-pain", "wrist-strain"], "bmiBands": [], "minPhase": null },
+      "imageUrl": null, "sponsored": false, "sponsorId": null, "affiliateUrl": null
+    },
+    {
+      "id": "knee-sleeves",
+      "name": "Knee sleeves",
+      "category": "support",
+      "hunterClass": "tank",
+      "rarity": "uncommon",
+      "description": "Warmth and light compression around the knee.",
+      "triggers": { "chips": ["knee-pain", "knee-discomfort"], "bmiBands": [], "minPhase": null },
+      "imageUrl": null, "sponsored": false, "sponsorId": null, "affiliateUrl": null
+    },
+    {
+      "id": "lifting-gloves",
+      "name": "Lifting gloves / chalk",
+      "category": "grip",
+      "hunterClass": "fighter",
+      "rarity": "common",
+      "description": "Protects hands and stops the bar slipping.",
+      "triggers": { "chips": ["hands-raw", "grip-slipping"], "bmiBands": [], "minPhase": null },
+      "imageUrl": null, "sponsored": false, "sponsorId": null, "affiliateUrl": null
+    },
+    {
+      "id": "lifting-belt",
+      "name": "Lifting belt",
+      "category": "support",
+      "hunterClass": "tank",
+      "rarity": "rare",
+      "description": "Helps brace the core on heavy barbell lifts.",
+      "triggers": { "chips": ["back-after-lifts"], "bmiBands": [], "minPhase": null },
+      "imageUrl": null, "sponsored": false, "sponsorId": null, "affiliateUrl": null
+    },
+    {
+      "id": "foam-roller",
+      "name": "Foam roller / massage ball",
+      "category": "recovery",
+      "hunterClass": "healer",
+      "rarity": "common",
+      "description": "Releases tight and sore muscles after training.",
+      "triggers": { "chips": ["legs-sore", "calves-tight", "quads-glutes-sore", "hip-tight", "forearms-tight", "chest-arms-sore"], "bmiBands": [], "minPhase": null },
+      "imageUrl": null, "sponsored": false, "sponsorId": null, "affiliateUrl": null
+    },
+    {
+      "id": "exercise-mat",
+      "name": "Exercise mat",
+      "category": "recovery",
+      "hunterClass": "healer",
+      "rarity": "common",
+      "description": "Cushions the spine for sit-ups and floor work.",
+      "triggers": { "chips": ["abs-sore", "lower-back-pain", "lower-back-tight"], "bmiBands": [], "minPhase": null },
+      "imageUrl": null, "sponsored": false, "sponsorId": null, "affiliateUrl": null
+    },
+    {
+      "id": "compression-socks",
+      "name": "Compression socks",
+      "category": "apparel",
+      "hunterClass": "ranger",
+      "rarity": "uncommon",
+      "description": "Supports calves and shins on longer walks and runs.",
+      "triggers": { "chips": ["calves-tight", "shin-pain"], "bmiBands": [], "minPhase": null },
+      "imageUrl": null, "sponsored": false, "sponsorId": null, "affiliateUrl": null
+    },
+    {
+      "id": "wicking-socks",
+      "name": "Moisture-wicking socks",
+      "category": "apparel",
+      "hunterClass": "ranger",
+      "rarity": "common",
+      "description": "Keeps feet dry to prevent blisters.",
+      "triggers": { "chips": ["blisters"], "bmiBands": [], "minPhase": null },
+      "imageUrl": null, "sponsored": false, "sponsorId": null, "affiliateUrl": null
+    },
+    {
+      "id": "doorframe-protector",
+      "name": "Doorframe protector",
+      "category": "support",
+      "hunterClass": "fighter",
+      "rarity": "common",
+      "description": "Pads the doorframe under a pull-up bar.",
+      "triggers": { "chips": ["shoulder-pinch"], "bmiBands": [], "minPhase": null },
+      "imageUrl": null, "sponsored": false, "sponsorId": null, "affiliateUrl": null
+    }
+  ]
+}

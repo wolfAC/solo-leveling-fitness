@@ -11,7 +11,8 @@
     "build:watch": "tsc --watch",
     "test": "mocha",
     "serve": "pnpm build && firebase emulators:start --only functions,firestore,auth",
-    "test:integration": "firebase emulators:exec --only firestore --project demo-solo-leveling \"mocha --spec \\\"test/integration/**/*.int.ts\\\"\""
+    "test:integration": "firebase emulators:exec --only firestore --project demo-solo-leveling \"mocha --spec \\\"test/integration/**/*.int.ts\\\"\"",
+    "typecheck": "tsc -p tsconfig.test.json"
   },
   "dependencies": {
     "firebase-admin": "^14.5.0",

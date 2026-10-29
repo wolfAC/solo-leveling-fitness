@@ -7,6 +7,7 @@ import { validate } from "../lib/validate.js";
 import { addXp, rankForLevel, xpToNext, type Rank } from "../program/leveling.js";
 import { FIRST_TIME_BONUS, questCompleteXp, taskXp, type FirstTimeKey } from "../program/rewards.js";
 import type { HunterDoc, QuestDoc } from "./model.js";
+import { assertNoPenalty } from "./penalty.js";
 
 interface ProgressInput {
   date: string;
@@ -53,6 +54,7 @@ export async function submitQuestProgress(db: Firestore, uid: string, data: unkn
     if (!hSnap.exists) throw new HttpsError("failed-precondition", "Awaken first.");
     const hunter = hSnap.data() as HunterDoc;
     const quest = qSnap.data() as QuestDoc | undefined;
+    assertNoPenalty(hunter);
 
     if (!quest || input.date !== hunter.currentQuestDate) {
       throw new HttpsError("failed-precondition", "Only today's quest can be updated.");

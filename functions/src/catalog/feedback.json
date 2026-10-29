@@ -1,0 +1,65 @@
+{
+  "categories": [
+    { "id": "cardio", "label": "Cardio" },
+    { "id": "lower", "label": "Lower body" },
+    { "id": "upper", "label": "Upper body" },
+    { "id": "core", "label": "Core" },
+    { "id": "grip", "label": "Pull-up bar / grip" },
+    { "id": "weights", "label": "Barbell / dumbbells / EZ bar" },
+    { "id": "general", "label": "General" }
+  ],
+  "chips": [
+    { "id": "legs-sore", "category": "cardio", "label": "Legs sore", "pain": false },
+    { "id": "calves-tight", "category": "cardio", "label": "Calves tight", "pain": false },
+    { "id": "shin-pain", "category": "cardio", "label": "Shin pain", "pain": true },
+    { "id": "knee-pain", "category": "cardio", "label": "Knee pain", "pain": true },
+    { "id": "foot-arch-pain", "category": "cardio", "label": "Foot arch pain", "pain": true },
+    { "id": "blisters", "category": "cardio", "label": "Blisters", "pain": false },
+    { "id": "side-stitch", "category": "cardio", "label": "Side stitch", "pain": false },
+    { "id": "out-of-breath", "category": "cardio", "label": "Out of breath", "pain": false },
+    { "id": "cardio-easy", "category": "cardio", "label": "Felt easy", "pain": false },
+
+    { "id": "quads-glutes-sore", "category": "lower", "label": "Quads/glutes sore", "pain": false },
+    { "id": "knee-discomfort", "category": "lower", "label": "Knee discomfort", "pain": true },
+    { "id": "hip-tight", "category": "lower", "label": "Hip tight", "pain": false },
+    { "id": "lower-back-tight", "category": "lower", "label": "Lower back tight", "pain": false },
+
+    { "id": "chest-arms-sore", "category": "upper", "label": "Chest/arms sore", "pain": false },
+    { "id": "shoulder-pain", "category": "upper", "label": "Shoulder pain", "pain": true },
+    { "id": "wrist-pain", "category": "upper", "label": "Wrist pain", "pain": true },
+    { "id": "elbow-pain", "category": "upper", "label": "Elbow pain", "pain": true },
+
+    { "id": "abs-sore", "category": "core", "label": "Abs sore", "pain": false },
+    { "id": "lower-back-pain", "category": "core", "label": "Lower back pain", "pain": true },
+    { "id": "neck-strain", "category": "core", "label": "Neck strain", "pain": true },
+
+    { "id": "hands-raw", "category": "grip", "label": "Hands raw/calluses", "pain": false },
+    { "id": "forearms-tight", "category": "grip", "label": "Forearms tight", "pain": false },
+    { "id": "shoulder-pinch", "category": "grip", "label": "Shoulder pinch", "pain": true },
+
+    { "id": "wrist-strain", "category": "weights", "label": "Wrist strain", "pain": true },
+    { "id": "grip-slipping", "category": "weights", "label": "Grip slipping", "pain": false },
+    { "id": "back-after-lifts", "category": "weights", "label": "Lower back after lifts", "pain": true },
+
+    { "id": "tired", "category": "general", "label": "Tired", "pain": false },
+    { "id": "slept-badly", "category": "general", "label": "Slept badly", "pain": false },
+    { "id": "dizzy", "category": "general", "label": "Dizzy", "pain": false },
+    { "id": "chest-pain", "category": "general", "label": "Chest pain", "pain": false },
+    { "id": "felt-great", "category": "general", "label": "Felt great", "pain": false }
+  ],
+  "recovery": [
+    { "id": "calf-stretch", "name": "Calf release", "text": "Wall calf stretch, 3 × 30 s each leg." },
+    { "id": "shin-care", "name": "Shin guard", "text": "Ice 10 min, then toe raises 2 × 15. Walk instead of run until it settles." },
+    { "id": "knee-care", "name": "Knee guard", "text": "Quad sets and straight-leg raises 2 × 12. Avoid deep squats tomorrow." },
+    { "id": "foot-roll", "name": "Arch reset", "text": "Roll the sole over a ball for 2 min each foot." },
+    { "id": "breathing", "name": "Breath control", "text": "Breathe in for 3 steps and out for 2. Slow down before it hurts." },
+    { "id": "hip-opener", "name": "Hip opener", "text": "Lunge stretch and figure-four stretch, 2 × 30 s each side." },
+    { "id": "back-mobility", "name": "Spine mobility", "text": "Cat-cow and child's pose, 2 min. Brace your core on every rep tomorrow." },
+    { "id": "shoulder-care", "name": "Shoulder guard", "text": "Band pull-aparts or wall slides 2 × 15. Keep elbows at 45° on push-ups." },
+    { "id": "wrist-care", "name": "Wrist guard", "text": "Wrist circles and prayer stretch. Use fists or handles for push-ups." },
+    { "id": "foam-roll", "name": "Muscle release", "text": "Foam roll the sore muscle for 60–90 s, slow passes." },
+    { "id": "sleep-first", "name": "Recovery sleep", "text": "Aim for 7–9 hours. Lighter quest tomorrow." },
+    { "id": "grip-care", "name": "Hand care", "text": "File calluses down and moisturise. Chalk helps grip." },
+    { "id": "neck-care", "name": "Neck guard", "text": "Hands behind the head only lightly support it; chin tucked on sit-ups." }
+  ]
+}

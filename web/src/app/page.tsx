@@ -1,15 +1,18 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { HunterGate } from "@/components/hunter/HunterGate";
 import { HunterHeader } from "@/components/hunter/HunterHeader";
 import { useNoticeQueue } from "@/components/hunter/NoticeQueue";
+import { PenaltyZone } from "@/components/hunter/PenaltyZone";
 import { QuestLogger } from "@/components/hunter/QuestLogger";
+import { StatusCheck } from "@/components/hunter/StatusCheck";
 import { Hl, SystemButton, SystemWindow } from "@/components/system/SystemWindow";
 import { DailyQuestWindow, LevelUpWindow } from "@/components/system/windows";
-import { devAdvanceDay, type ProgressResult } from "@/lib/api";
-import { usingEmulators } from "@/lib/auth";
+import { devAdvanceDay, type PenaltyResult, type ProgressResult } from "@/lib/api";
+import { devClockSkew, setDevClockSkew, usingEmulators } from "@/lib/auth";
 import type { Hunter } from "@/lib/game";
 import { useQuest } from "@/lib/hunter";
 
@@ -29,6 +32,31 @@ function Dashboard({ uid, hunter }: { uid: string; hunter: Hunter }) {
   const quest = useQuest(uid, hunter.currentQuestDate);
   const notices = useNoticeQueue();
   const fractionLeft = useFractionOfDayLeft(hunter.nextResetAt);
+  useMissedPenaltyNotice(hunter, notices.push);
+
+  // Kept open once shown: submitting flips feedbackSubmitted, which would
+  // otherwise unmount the check before its results are read.
+  const [checkDate, setCheckDate] = useState<string | null>(null);
+  const needsCheck = quest.data?.status === "completed" && !quest.data.feedbackSubmitted;
+  if (needsCheck && checkDate !== quest.data!.date) setCheckDate(quest.data!.date);
+  const checkOpen = checkDate !== null && checkDate === quest.data?.date;
+
+  const onPenalty = (r: PenaltyResult) => {
+    if (r.outcome === "cleared") {
+      markPenaltySeen(Date.now() + devClockSkew());
+      notices.push(
+        <SystemWindow title="Notice">
+          <p>
+            [You have <Hl tone="green">survived</Hl> the Penalty Zone.]
+          </p>
+        </SystemWindow>,
+      );
+    }
+    if (r.outcome === "failed") {
+      markPenaltySeen(Date.now() + devClockSkew());
+      notices.push(<PenaltyFailedNotice xpLost={r.xpLost} />);
+    }
+  };
 
   const onResult = (r: ProgressResult) => {
     if (r.questCompleted) {
@@ -62,11 +90,32 @@ function Dashboard({ uid, hunter }: { uid: string; hunter: Hunter }) {
     }
   };
 
+  // The Penalty Zone replaces the whole screen, so nothing behind it is
+  // reachable by keyboard or screen reader either.
+  if (hunter.penalty) {
+    return (
+      <>
+        <PenaltyZone penalty={hunter.penalty} onResult={onPenalty} />
+        {usingEmulators && (
+          <div className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2">
+            <DevTools />
+          </div>
+        )}
+        {notices.overlay}
+      </>
+    );
+  }
+
   return (
     <main className="flex flex-1 flex-col gap-8 px-4 pb-16">
       <HunterHeader hunter={hunter} />
 
-      {quest.data ? (
+      {quest.data?.status === "rest" ? (
+        <SystemWindow title="Notice">
+          <p>[Rest day. Your body comes first.]</p>
+          <p className="mt-3 text-[0.85em]">[If the pain continues, consult a doctor before training again.]</p>
+        </SystemWindow>
+      ) : quest.data ? (
         <>
           <DailyQuestWindow
             name={QUEST_NAME}
@@ -83,17 +132,23 @@ function Dashboard({ uid, hunter }: { uid: string; hunter: Hunter }) {
               [Awakening week · day {quest.data.awakeningDay} of 7 · XP ×3]
             </p>
           )}
-          {quest.data.status === "completed" ? (
+          {quest.data.status === "active" && <QuestLogger quest={quest.data} onResult={onResult} />}
+          {checkOpen && <StatusCheck quest={quest.data} />}
+          {quest.data.status === "completed" && !checkOpen && (
             <SystemWindow title="Notice">
               <p>[Today&apos;s quest is complete. Rest, Player.]</p>
             </SystemWindow>
-          ) : (
-            <QuestLogger quest={quest.data} onResult={onResult} />
           )}
         </>
       ) : (
         <p className="text-center text-sm opacity-70">Loading today&apos;s quest…</p>
       )}
+
+      <nav className="mx-auto flex w-full max-w-[30rem] justify-center gap-3">
+        <Link href="/gear/" className="min-h-11 border border-white/60 px-4 py-3 text-xs tracking-wider uppercase hover:bg-white/10">
+          Gear
+        </Link>
+      </nav>
 
       {usingEmulators && <DevTools />}
       {notices.overlay}
@@ -101,11 +156,50 @@ function Dashboard({ uid, hunter }: { uid: string; hunter: Hunter }) {
   );
 }
 
+function PenaltyFailedNotice({ xpLost }: { xpLost: number }) {
+  return (
+    <SystemWindow title="Notice">
+      <p>
+        [Penalty quest <Hl tone="red">failed</Hl>.]
+      </p>
+      <p className="mt-2">[XP lost: {xpLost}. Your streak has been reset.]</p>
+    </SystemWindow>
+  );
+}
+
+const PENALTY_SEEN_KEY = "last-penalty-seen";
+
+function markPenaltySeen(at: number) {
+  try {
+    localStorage.setItem(PENALTY_SEEN_KEY, String(at));
+  } catch {
+    // Storage blocked: the notice may show again next visit.
+  }
+}
+
+/** Tells the hunter once if a penalty expired while the app was closed. */
+function useMissedPenaltyNotice(hunter: Hunter, push: (...n: React.ReactNode[]) => void) {
+  const last = hunter.lastPenalty;
+  useEffect(() => {
+    if (!last || last.result !== "failed") return;
+    let seen = 0;
+    try {
+      seen = Number(localStorage.getItem(PENALTY_SEEN_KEY) ?? 0);
+    } catch {
+      seen = 0;
+    }
+    if (last.at > seen) {
+      markPenaltySeen(last.at);
+      push(<PenaltyFailedNotice xpLost={last.xpLost} />);
+    }
+  }, [last, push]);
+}
+
 /** Share of the hunter's local day still left, for the stopwatch colour. */
 function useFractionOfDayLeft(nextResetAt: number): number {
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
-    const tick = () => setNow(Date.now());
+    const tick = () => setNow(Date.now() + devClockSkew());
     tick();
     const id = setInterval(tick, 60_000);
     return () => clearInterval(id);
@@ -123,7 +217,8 @@ function DevTools() {
           if (busy) return;
           setBusy(true);
           try {
-            await devAdvanceDay({});
+            const { now } = await devAdvanceDay({});
+            setDevClockSkew(now - Date.now());
           } finally {
             setBusy(false);
           }

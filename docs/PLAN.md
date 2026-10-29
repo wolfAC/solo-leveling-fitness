@@ -62,8 +62,8 @@ The app is built one phase at a time. **Each phase ends with something that runs
 |---|---|---|
 | 0 | Foundation | **Done**, apart from creating the Firebase projects and the Cloudflare domain |
 | 1 | Awakening and the daily loop | **Done** (2026-10-29) |
-| 2 | Penalty Zone and Status Check | Next |
-| 3 | Native shell and the cloud | — |
+| 2 | Penalty Zone and Status Check | **Done** (2026-10-29) |
+| 3 | Native shell and the cloud | Next (needs the Firebase projects and Cloudflare domain) |
 | 4 | Verified activity | — |
 | 5 | Training depth | — |
 | 6 | Shadows and rewards | — |
@@ -110,7 +110,7 @@ The app is built one phase at a time. **Each phase ends with something that runs
   - **Pages:** `/` (sign-in notice or dashboard), `/awakening`, `/status`. Pages for later phases are added as their phases arrive.
   - **Commands:** `pnpm test:integration` runs the emulator tests, and `pnpm emulators` serves the full stack locally.
 
-### Phase 2: Penalty Zone and Status Check
+### Phase 2: Penalty Zone and Status Check (done)
 **Goal:** missing a day has consequences, and the plan reacts to how the body feels.
 - **Builds:**
   - The Penalty Zone takeover (§7) with the glitch effect and sound, and `completePenalty`. It is soft: no full wipe.
@@ -121,6 +121,31 @@ The app is built one phase at a time. **Each phase ends with something that runs
   - The `feedbackRules.ts` tests pass.
   - Missing a day opens the Penalty Zone, and clearing it restores the app.
   - A chest-pain answer stops the next quest and shows no gear.
+- **Result:**
+  - All exit checks passed.
+  - **Tests:** 38 unit tests (including every `feedbackRules.ts` rule and a catalogue-drift check), plus 22 tests against the Firestore emulator, 8 of them new for the penalty and Status Check flows.
+  - **Browser playthrough on a phone-sized screen, no errors:**
+    - The Status Check turns moderate shin pain and mild wrist pain into a walk −30% and knuckle push-ups the next day.
+    - The first missed day in Awakening Week is forgiven, and the second opens the Penalty Zone.
+    - Entering starts a 4-hour countdown, and clearing it restores the app.
+    - Chest pain leads to a rest day with no gear shown.
+- **Changes from the design above:**
+  - **The 4-hour clock starts when the hunter enters the zone, not at midnight**, so a penalty can't expire while they sleep. Until then it is "pending".
+    - A pending or active penalty blocks XP and stat points, and the dashboard renders only the Penalty Zone.
+    - `completePenalty` became `enterPenaltyZone` plus `submitPenaltyProgress`.
+    - The hourly `dailyReset` also fails expired penalties (`expirePenalties`, indexed on `penaltyEndsAt`).
+  - **Penalty rules:**
+    - The survival task is escape squats (2× squat base, between 20 and 50), or a 0.5 km walk for low-impact hunters.
+    - Failing costs 25% of the current level's XP, never a level, and resets the streak.
+    - One penalty at a time; further misses don't stack.
+    - The first miss in Awakening Week is forgiven.
+  - **Status Check chips are limited to areas trained that day plus General**, and it runs once per completed quest. Skipping (no chips) keeps the plan unchanged. Adjustments and safety stops apply to the next day only.
+  - **Severity:** any "sharp" chip is a red flag, alongside chest pain and dizziness. Repeated-pain alerts count only chips marked as pain, not soreness.
+  - **Gear matching:** a BMI-band trigger (e.g. the Tank shoe for obese hunters) needs at least one cardio chip, so it isn't shown every day. At most 3 cards per check.
+  - **Catalogues:** feedback chips, recovery tips and gear live in `functions/src/catalog/*.json`. `pnpm sync:catalog` copies them to `web/src/data/`, and a test fails if they drift.
+  - **Click counts:** `gearStats/{gearId}` keeps a running click total next to the raw `gearClicks` log.
+  - **Sound and haptics:** the drone is Web Audio, so no sound files ship. It starts on the "Enter" tap and can be muted. Haptics use `navigator.vibrate` until the shell adds native ones in phase 3.
+  - **Emulator-only:** "Dev: next day" also stores the dev clock offset so countdowns stay right.
 
 ### Phase 3: Native shell and the cloud
 **Goal:** the same game runs on a real phone, behind Cloudflare and App Check.
@@ -487,10 +512,12 @@ In the manhwa, doing double the daily quest earns the **Overachievement Reward**
 - `hunters/{uid}/inventory/{equipmentId}`: unlockedAt, rarity (written by functions only)
 - `hunters/{uid}/state/loads`: **one document** holding a map of exerciseId → {currentKg, successStreak, failStreak}. History is kept in the daily quest document, so the app reads one document instead of one per exercise.
 - `hunters/{uid}` → `awakeningStartedAt`, `trainedDaysInPhase`
-- `hunters/{uid}/feedback/{date}`: answers [{category, chipId, severity}], resulting adjustments, gearShown []
+- `hunters/{uid}/feedback/{date}`: answers [{chipId, severity}], adjustments, stop, tips, gearShown []
+- `hunters/{uid}` → `penalty`, `penaltyEndsAt`, `lastPenalty`, `awakeningMissForgiven`, `nextAdjustments`, `safetyStop`, `recentPain[]` (last 3 checks), `suggestedGear[]`
 - `catalog/feedbackChips`: chips per category, each with its rule ids
 - `catalog/gear`: id, name, category, hunterClass, rarity, triggers (chip ids, BMI band, phase), imageUrl, sponsored, sponsorId, affiliateUrl
 - `gearImpressions/{id}`, `gearClicks/{id}`: uid, gearId, source, ts (written by functions only)
+- `gearStats/{gearId}`: running click count
 - `hunters/{uid}/boxes/{id}`: type (random, blessed), openedAt, loot; `hunters/{uid}` → `blessedPity`, `overachieveLog[]`, `items` (keys, elixir parts), `titles[]`
 - `hunters/{uid}/hiddenQuests/{id}`: clearedAt (written by functions only)
 - `hunters/{uid}/emergencyQuests/{id}`: task, issuedAt, expiresAt, status
@@ -537,7 +564,8 @@ In the manhwa, doing double the daily quest earns the **Overachievement Reward**
 | `submitQuestProgress` | callable | Check reps and steps (steps are capped by device data when there is any). Award XP, level up and grant stat points. |
 | `allocateStats` | callable | Spend free stat points |
 | `dailyReset` | scheduled hourly | For hunters whose local midnight has passed: an incomplete quest sets `penaltyState`, then the next quest is created with `progression.ts` |
-| `completePenalty` | callable | Survival task done in the time limit: clear the penalty. Failed: lose XP and break the streak (soft, never a full wipe) |
+| `enterPenaltyZone` | callable | Start the 4-hour SURVIVAL clock (once) |
+| `submitPenaltyProgress` | callable | Log survival progress: done in time clears the penalty. Late: lose 25% of current-level XP and break the streak (soft, never a full wipe) |
 | `challengeBoss` / `arise` | callable | Milestone reached (30-day streak, rank-up, personal record): a boss fight, then extract its shadow |
 | `startRaid` / `claimRaid` | callable | Idle raids timed on the server clock, paying out gold and materials |
 | `syncRanking` | Firestore trigger on `hunters/{uid}` | Recompute `power` and update `rankings/{uid}` |

@@ -35,6 +35,29 @@ export async function devSignIn(name = "test-hunter"): Promise<void> {
   await signInWithCredential(firebase().auth, GoogleAuthProvider.credential(idToken));
 }
 
+const SKEW_KEY = "dev-clock-skew";
+
+/**
+ * Emulator only: "Dev: next day" moves the server clock forward, so countdowns
+ * add that offset to the browser clock. Always 0 in production.
+ */
+export function devClockSkew(): number {
+  if (!usingEmulators) return 0;
+  try {
+    return Number(localStorage.getItem(SKEW_KEY) ?? 0);
+  } catch {
+    return 0;
+  }
+}
+
+export function setDevClockSkew(ms: number): void {
+  try {
+    localStorage.setItem(SKEW_KEY, String(ms));
+  } catch {
+    // Storage blocked: dev countdowns will read from the real clock.
+  }
+}
+
 export async function signOutHunter(): Promise<void> {
   await signOut(firebase().auth);
 }
