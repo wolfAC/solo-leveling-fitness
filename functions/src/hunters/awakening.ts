@@ -2,12 +2,13 @@ import type { Firestore } from "firebase-admin/firestore";
 import { HttpsError } from "firebase-functions/v2/https";
 import type { Schema } from "jsonschema";
 
-import { hunterRef, questRef } from "../lib/admin.js";
+import { hunterRef, questRef, weighInRef } from "../lib/admin.js";
 import { isValidTimeZone, localDateKey, nextLocalMidnight } from "../lib/time.js";
 import { validate } from "../lib/validate.js";
 import { bmi, bmiBand } from "../program/bmi.js";
 import { rankForLevel, xpToNext } from "../program/leveling.js";
 import { startingProgram, type Activity } from "../program/progression.js";
+import { OWNABLE_EQUIPMENT_IDS, unlockedEquipment } from "../program/training.js";
 import type { HunterDoc, QuestDoc } from "./model.js";
 import { buildQuest } from "./quests.js";
 
@@ -25,18 +26,7 @@ export interface AwakeningInput {
   ownedEquipment: string[];
 }
 
-const EQUIPMENT_IDS = [
-  "jump-rope",
-  "resistance-bands",
-  "pull-up-bar",
-  "dumbbells",
-  "ab-wheel-parallettes",
-  "kettlebell",
-  "adjustable-bench",
-  "ez-bar",
-  "barbell",
-  "weighted-vest",
-];
+const EQUIPMENT_IDS = OWNABLE_EQUIPMENT_IDS;
 
 const schema: Schema = {
   type: "object",
@@ -147,6 +137,11 @@ export async function completeAwakening(db: Firestore, uid: string, data: unknow
     },
     program,
     ownedEquipment: input.ownedEquipment,
+    unlockedEquipment: Object.fromEntries(unlockedEquipment(1).map((id) => [id, now])),
+    loads: {},
+    loadFlags: 0,
+    flagged: false,
+    lastWeighInDate: today,
   };
   const quest: QuestDoc = buildQuest(hunter, today, now);
 
@@ -155,6 +150,8 @@ export async function completeAwakening(db: Firestore, uid: string, data: unknow
     if ((await tx.get(ref)).exists) throw new HttpsError("already-exists", "This hunter has already awakened.");
     tx.set(ref, hunter);
     tx.set(questRef(db, uid, today), quest);
+    // The starting weight is the first point of the BMI history.
+    tx.set(weighInRef(db, uid, today), { date: today, weightKg: input.weightKg, bmi: value, bmiBand: band, at: now });
   });
 
   return { bmi: value, bmiBand: band, lowImpact, phase: program.phase };

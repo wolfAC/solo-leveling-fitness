@@ -7,7 +7,7 @@ import feedbackCatalog from "@/data/feedback.json";
 import { GEAR_BY_ID, GearCard } from "@/components/hunter/GearCard";
 import { Hl, Rule, SystemButton, SystemWindow } from "@/components/system/SystemWindow";
 import { submitFeedback, type FeedbackResult, type Severity } from "@/lib/api";
-import { TASK_CATEGORY, type Quest } from "@/lib/game";
+import { trainedAreas, type Quest } from "@/lib/game";
 
 const SEVERITIES: Severity[] = ["mild", "moderate", "sharp"];
 const CHIP_LABEL = new Map(feedbackCatalog.chips.map((c) => [c.id, c.label]));
@@ -26,7 +26,7 @@ export function StatusCheck({ quest }: { quest: Quest }) {
 
   if (send.data) return <StatusCheckResult result={send.data} />;
 
-  const trained = new Set(["general", ...quest.tasks.map((t) => TASK_CATEGORY[t.id])]);
+  const trained = trainedAreas(quest.tasks);
   const groups = feedbackCatalog.categories
     .filter((c) => trained.has(c.id))
     .map((c) => ({ ...c, chips: feedbackCatalog.chips.filter((chip) => chip.category === c.id) }));

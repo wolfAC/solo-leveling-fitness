@@ -5,6 +5,7 @@ import type { PenaltyTask } from "../program/penalty.js";
 import type { Activity, ProgramState, QuestAdjustments, QuestTask } from "../program/progression.js";
 import type { PaceClass } from "../program/gps.js";
 import type { FirstTimeKey, Verification } from "../program/rewards.js";
+import type { LoadState, TrainingTask } from "../program/training.js";
 
 export type StatName = "strength" | "agility" | "sense" | "vitality" | "intelligence";
 export const STAT_NAMES: StatName[] = ["strength", "agility", "sense", "vitality", "intelligence"];
@@ -67,9 +68,19 @@ export interface HunterDoc {
   /** Local date of the last Rank-up Trial attempt: one attempt a day. */
   lastTrialDate?: string | null;
   lastTrial?: { phase: number; passed: boolean; reason: string | null; at: number } | null;
+
+  /** Equipment id → when its level unlocked it (the inventory). */
+  unlockedEquipment?: Record<string, number>;
+  /** Exercise id → current working load (§4 Load progression); one map, no extra reads. */
+  loads?: Record<string, LoadState>;
+  /** Logged loads well above target; three set `flagged`, which hides the hunter from rankings. */
+  loadFlags?: number;
+  flagged?: boolean;
+  /** Local date of the last weigh-in; the app asks again after 14 days. */
+  lastWeighInDate?: string | null;
 }
 
-export interface QuestTaskState extends QuestTask {
+export interface QuestTaskState extends QuestTask, Partial<Omit<TrainingTask, keyof QuestTask>> {
   done: number;
   /** The part of `done` that came from camera, sensor or GPS reports. */
   verifiedDone?: number;
@@ -78,6 +89,8 @@ export interface QuestTaskState extends QuestTask {
   verification: Verification;
   /** Cardio sessions logged with GPS, for the dungeon map. */
   runs?: RunRecord[];
+  /** Sets logged on an equipment exercise, with the load used. */
+  setsLogged?: { amount: number; kg: number | null; at: number }[];
 }
 
 /** One GPS-checked session (docs/PLAN.md → §3a). */

@@ -4,6 +4,7 @@ import { hunterRef, questRef } from "../lib/admin.js";
 import { localDateKey, nextLocalMidnight } from "../lib/time.js";
 import { xpToNext } from "../program/leveling.js";
 import { penaltyTask } from "../program/penalty.js";
+import { nextLoad } from "../program/training.js";
 import type { HunterDoc, PenaltyState, QuestDoc } from "./model.js";
 import { buildQuest, buildRestDay } from "./quests.js";
 
@@ -43,6 +44,14 @@ export async function resetHunter(db: Firestore, uid: string, now: number): Prom
     let penalty = hunter.penalty ?? null;
     let awakeningMissForgiven = hunter.awakeningMissForgiven ?? false;
 
+    // A loaded exercise left unfinished counts as a failed session (§4 Load progression).
+    const loads = { ...(hunter.loads ?? {}) };
+    for (const t of old?.status === "active" ? old.tasks : []) {
+      if (!t.load || !t.exerciseId || t.done >= t.target) continue;
+      const current = loads[t.exerciseId] ?? { kg: t.load.kg, successStreak: 0, failStreak: 0 };
+      loads[t.exerciseId] = nextLoad(current, false, t.load.stepKg);
+    }
+
     if (old?.status === "active") {
       tx.update(oldRef, { status: "failed" });
       missedStreak += 1;
@@ -62,7 +71,7 @@ export async function resetHunter(db: Firestore, uid: string, now: number): Prom
       streak = 0;
     }
 
-    const updated = { ...hunter, missedStreak, streak, currentQuestDate: today };
+    const updated = { ...hunter, missedStreak, streak, currentQuestDate: today, loads };
     const quest = hunter.safetyStop ? buildRestDay(updated, today, now) : buildQuest(updated, today, now);
     tx.set(questRef(db, uid, today), quest);
     tx.update(hRef, {
@@ -74,6 +83,7 @@ export async function resetHunter(db: Firestore, uid: string, now: number): Prom
       nextResetAt: nextLocalMidnight(hunter.timezone, now),
       awakeningMissForgiven,
       penalty,
+      loads,
       // Adjustments and safety stops apply to one day only.
       nextAdjustments: null,
       safetyStop: null,

@@ -1,0 +1,70 @@
+{
+  "$comment": "Exercises each item adds (docs/PLAN.md → §4). `equipment` lists every item needed; `alt` is the bodyweight exercise used while an item is unlocked but not owned. Loaded exercises start at startRatio × body weight, move in stepKg, and are refused above maxRatio × body weight (scaled by level). perHand: the load is per dumbbell or kettlebell.",
+  "exercises": [
+    { "id": "lunges", "label": "Lunges", "equipment": ["bodyweight"], "category": "lower", "unit": "reps", "reps": 10, "lowImpactOk": true },
+    { "id": "plank", "label": "Plank", "equipment": ["bodyweight"], "category": "core", "unit": "sec", "reps": 30, "lowImpactOk": true },
+
+    { "id": "rope-skips", "label": "Skipping intervals", "equipment": ["jump-rope"], "category": "cardio", "unit": "sec", "reps": 60, "lowImpactOk": false, "alt": "high-knees" },
+
+    { "id": "band-rows", "label": "Band rows", "equipment": ["resistance-bands"], "category": "upper", "unit": "reps", "reps": 12, "lowImpactOk": true, "alt": "table-rows" },
+    { "id": "band-pull-aparts", "label": "Band pull-aparts", "equipment": ["resistance-bands"], "category": "upper", "unit": "reps", "reps": 15, "lowImpactOk": true, "alt": "prone-y-raises" },
+
+    { "id": "dead-hang", "label": "Dead hang", "equipment": ["pull-up-bar"], "category": "upper", "unit": "sec", "reps": 20, "lowImpactOk": true, "alt": "superman-hold" },
+    { "id": "pull-up-negatives", "label": "Pull-up negatives", "equipment": ["pull-up-bar"], "category": "upper", "unit": "reps", "reps": 5, "lowImpactOk": true, "alt": "table-rows" },
+    { "id": "hanging-knee-raises", "label": "Hanging knee raises", "equipment": ["pull-up-bar"], "category": "core", "unit": "reps", "reps": 10, "lowImpactOk": true, "alt": "lying-leg-raises" },
+
+    { "id": "goblet-squat", "label": "Goblet squat", "equipment": ["dumbbells"], "category": "lower", "unit": "reps", "reps": 10, "lowImpactOk": true, "alt": "pause-squats", "load": { "startRatio": 0.12, "stepKg": 2, "maxRatio": 0.6, "perHand": false } },
+    { "id": "db-floor-press", "label": "Dumbbell floor press", "equipment": ["dumbbells"], "category": "upper", "unit": "reps", "reps": 10, "lowImpactOk": true, "alt": "decline-push-ups", "load": { "startRatio": 0.08, "stepKg": 1, "maxRatio": 0.45, "perHand": true } },
+    { "id": "db-row", "label": "Dumbbell row", "equipment": ["dumbbells"], "category": "upper", "unit": "reps", "reps": 10, "lowImpactOk": true, "alt": "table-rows", "load": { "startRatio": 0.1, "stepKg": 2, "maxRatio": 0.5, "perHand": true } },
+    { "id": "db-rdl", "label": "Dumbbell Romanian deadlift", "equipment": ["dumbbells"], "category": "lower", "unit": "reps", "reps": 10, "lowImpactOk": true, "alt": "single-leg-bridge", "load": { "startRatio": 0.1, "stepKg": 2, "maxRatio": 0.6, "perHand": true } },
+    { "id": "db-curls", "label": "Dumbbell curls", "equipment": ["dumbbells"], "category": "upper", "unit": "reps", "reps": 12, "lowImpactOk": true, "alt": "towel-curls", "load": { "startRatio": 0.05, "stepKg": 1, "maxRatio": 0.3, "perHand": true } },
+
+    { "id": "ab-rollouts", "label": "Ab-wheel rollouts", "equipment": ["ab-wheel-parallettes"], "category": "core", "unit": "reps", "reps": 8, "lowImpactOk": true, "alt": "plank-walkouts" },
+    { "id": "l-sit", "label": "L-sit", "equipment": ["ab-wheel-parallettes"], "category": "core", "unit": "sec", "reps": 15, "lowImpactOk": true, "alt": "hollow-hold" },
+    { "id": "deep-push-ups", "label": "Deep push-ups", "equipment": ["ab-wheel-parallettes"], "category": "upper", "unit": "reps", "reps": 10, "lowImpactOk": true, "alt": "decline-push-ups" },
+
+    { "id": "kb-swings", "label": "Kettlebell swings", "equipment": ["kettlebell"], "category": "lower", "unit": "reps", "reps": 15, "lowImpactOk": false, "alt": "hip-hinges", "load": { "startRatio": 0.15, "stepKg": 4, "maxRatio": 0.6, "perHand": false } },
+    { "id": "kb-get-ups", "label": "Turkish get-ups", "equipment": ["kettlebell"], "category": "core", "unit": "reps", "reps": 3, "lowImpactOk": true, "alt": "bodyweight-get-ups", "load": { "startRatio": 0.1, "stepKg": 4, "maxRatio": 0.4, "perHand": false } },
+    { "id": "kb-cleans", "label": "Kettlebell cleans", "equipment": ["kettlebell"], "category": "lower", "unit": "reps", "reps": 8, "lowImpactOk": true, "alt": "squat-calf-raises", "load": { "startRatio": 0.15, "stepKg": 4, "maxRatio": 0.5, "perHand": false } },
+
+    { "id": "bench-db-press", "label": "Bench dumbbell press", "equipment": ["adjustable-bench", "dumbbells"], "category": "upper", "unit": "reps", "reps": 10, "lowImpactOk": true, "alt": "push-ups", "load": { "startRatio": 0.1, "stepKg": 1, "maxRatio": 0.5, "perHand": true } },
+    { "id": "step-ups", "label": "Bench step-ups", "equipment": ["adjustable-bench"], "category": "lower", "unit": "reps", "reps": 10, "lowImpactOk": true, "alt": "reverse-lunges" },
+    { "id": "bulgarian-split-squats", "label": "Bulgarian split squats", "equipment": ["adjustable-bench"], "category": "lower", "unit": "reps", "reps": 8, "lowImpactOk": true, "alt": "split-squats" },
+
+    { "id": "ez-curls", "label": "EZ-bar curls", "equipment": ["ez-bar"], "category": "upper", "unit": "reps", "reps": 10, "lowImpactOk": true, "alt": "towel-curls", "load": { "startRatio": 0.15, "stepKg": 2.5, "maxRatio": 0.6, "perHand": false } },
+    { "id": "skull-crushers", "label": "Skull crushers", "equipment": ["ez-bar"], "category": "upper", "unit": "reps", "reps": 10, "lowImpactOk": true, "alt": "diamond-push-ups", "load": { "startRatio": 0.12, "stepKg": 2.5, "maxRatio": 0.5, "perHand": false } },
+    { "id": "upright-rows", "label": "Upright rows", "equipment": ["ez-bar"], "category": "upper", "unit": "reps", "reps": 10, "lowImpactOk": true, "alt": "pike-push-ups", "load": { "startRatio": 0.15, "stepKg": 2.5, "maxRatio": 0.5, "perHand": false } },
+
+    { "id": "back-squat", "label": "Back squat", "equipment": ["barbell"], "category": "lower", "unit": "reps", "reps": 5, "lowImpactOk": true, "alt": "pistol-progressions", "load": { "startRatio": 0.5, "stepKg": 2.5, "maxRatio": 2.2, "perHand": false } },
+    { "id": "deadlift", "label": "Deadlift", "equipment": ["barbell"], "category": "lower", "unit": "reps", "reps": 5, "lowImpactOk": true, "alt": "single-leg-bridge", "load": { "startRatio": 0.6, "stepKg": 2.5, "maxRatio": 2.6, "perHand": false } },
+    { "id": "overhead-press", "label": "Overhead press", "equipment": ["barbell"], "category": "upper", "unit": "reps", "reps": 5, "lowImpactOk": true, "alt": "pike-push-ups", "load": { "startRatio": 0.3, "stepKg": 2.5, "maxRatio": 1.1, "perHand": false } },
+    { "id": "bent-over-row", "label": "Bent-over row", "equipment": ["barbell"], "category": "upper", "unit": "reps", "reps": 6, "lowImpactOk": true, "alt": "table-rows", "load": { "startRatio": 0.4, "stepKg": 2.5, "maxRatio": 1.5, "perHand": false } },
+
+    { "id": "weighted-push-ups", "label": "Weighted push-ups", "equipment": ["weighted-vest"], "category": "upper", "unit": "reps", "reps": 12, "lowImpactOk": true, "alt": "archer-push-ups", "load": { "startRatio": 0.1, "stepKg": 2, "maxRatio": 0.4, "perHand": false } },
+    { "id": "weighted-pull-ups", "label": "Weighted pull-ups", "equipment": ["weighted-vest", "pull-up-bar"], "category": "upper", "unit": "reps", "reps": 5, "lowImpactOk": true, "alt": "pull-up-negatives-slow", "load": { "startRatio": 0.05, "stepKg": 2, "maxRatio": 0.4, "perHand": false } }
+  ],
+  "alternatives": [
+    { "id": "high-knees", "label": "High knees (march if low impact)", "category": "cardio", "unit": "sec", "reps": 45 },
+    { "id": "table-rows", "label": "Inverted table rows", "category": "upper", "unit": "reps", "reps": 8 },
+    { "id": "prone-y-raises", "label": "Prone Y-raises", "category": "upper", "unit": "reps", "reps": 12 },
+    { "id": "superman-hold", "label": "Superman hold", "category": "core", "unit": "sec", "reps": 20 },
+    { "id": "lying-leg-raises", "label": "Lying leg raises", "category": "core", "unit": "reps", "reps": 10 },
+    { "id": "pause-squats", "label": "Pause squats", "category": "lower", "unit": "reps", "reps": 12 },
+    { "id": "decline-push-ups", "label": "Decline push-ups", "category": "upper", "unit": "reps", "reps": 8 },
+    { "id": "single-leg-bridge", "label": "Single-leg glute bridge", "category": "lower", "unit": "reps", "reps": 10 },
+    { "id": "towel-curls", "label": "Isometric towel curls", "category": "upper", "unit": "sec", "reps": 20 },
+    { "id": "plank-walkouts", "label": "Plank walkouts", "category": "core", "unit": "reps", "reps": 6 },
+    { "id": "hollow-hold", "label": "Hollow hold", "category": "core", "unit": "sec", "reps": 20 },
+    { "id": "hip-hinges", "label": "Hip hinges", "category": "lower", "unit": "reps", "reps": 15 },
+    { "id": "bodyweight-get-ups", "label": "Bodyweight get-ups", "category": "core", "unit": "reps", "reps": 4 },
+    { "id": "squat-calf-raises", "label": "Squat to calf raise", "category": "lower", "unit": "reps", "reps": 12 },
+    { "id": "push-ups", "label": "Push-ups", "category": "upper", "unit": "reps", "reps": 10 },
+    { "id": "reverse-lunges", "label": "Reverse lunges", "category": "lower", "unit": "reps", "reps": 10 },
+    { "id": "split-squats", "label": "Split squats", "category": "lower", "unit": "reps", "reps": 10 },
+    { "id": "diamond-push-ups", "label": "Diamond push-ups", "category": "upper", "unit": "reps", "reps": 8 },
+    { "id": "pike-push-ups", "label": "Pike push-ups", "category": "upper", "unit": "reps", "reps": 8 },
+    { "id": "pistol-progressions", "label": "Assisted pistol squats", "category": "lower", "unit": "reps", "reps": 6 },
+    { "id": "archer-push-ups", "label": "Archer push-ups", "category": "upper", "unit": "reps", "reps": 6 },
+    { "id": "pull-up-negatives-slow", "label": "Slow pull-up negatives", "category": "upper", "unit": "reps", "reps": 4 }
+  ]
+}

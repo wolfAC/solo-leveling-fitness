@@ -218,9 +218,10 @@ export function StatusWindow({
   );
 }
 
-export type Rarity = "common" | "uncommon" | "rare" | "epic" | "legendary";
+export type Rarity = "base" | "common" | "uncommon" | "rare" | "epic" | "legendary";
 
-const rarityGlow: Record<Rarity, string> = {
+export const rarityGlow: Record<Rarity, string> = {
+  base: "rgb(255 255 255 / 0.2)",
   common: "rgb(255 255 255 / 0.35)",
   uncommon: "var(--item-glow-green)",
   rare: "var(--sys-glow)",

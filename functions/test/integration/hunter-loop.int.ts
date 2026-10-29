@@ -54,7 +54,12 @@ async function finishToday(uid: string, now: number) {
   let levelsGained = 0;
   let last;
   for (const task of q.tasks) {
-    last = await submitQuestProgress(db, uid, { date: q.date, taskId: task.id, amount: task.target }, now);
+    last = await submitQuestProgress(
+      db,
+      uid,
+      { date: q.date, taskId: task.id, amount: task.target, ...(task.load ? { kg: task.load.kg } : {}) },
+      now,
+    );
     xpGained += last.xpGained;
     levelsGained += last.levelsGained;
   }
@@ -130,7 +135,9 @@ describe("hunter loop (emulator)", function () {
     // Day-8 XP uses no multiplier and the steeper curve.
     const before = await hunter(uid);
     const result = await finishToday(uid, START + 7 * DAY);
-    expect(result.xpGained).to.equal(20 + 3 * 10 + 20 + 100); // tasks + quest bonus (manual = half) + first 1 km
+    // Tasks (cardio + 3 core + 2 equipment, manual = half) + quest bonus + first 1 km.
+    expect(day8.tasks.filter((t) => t.id.startsWith("x-"))).to.have.length(2);
+    expect(result.xpGained).to.equal(20 + 5 * 10 + 20 + 100);
     expect(result.levelsGained).to.equal(0);
     expect((await hunter(uid)).level).to.equal(before.level);
   });

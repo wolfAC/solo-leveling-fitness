@@ -67,7 +67,7 @@ The app is built one phase at a time. **Each phase ends with something that runs
 | 2 | Penalty Zone and Status Check | **Done** (2026-10-29) |
 | 3 | Native shell and the cloud | **Built** (2026-10-29); deploy and on-phone checks wait on the Blaze plan |
 | 4 | Verified activity | **Built** (2026-10-29); on-phone checks wait on phase 3's deploy |
-| 5 | Training depth | — |
+| 5 | Training depth | **Done** (2026-10-29) |
 | 6 | Shadows and rewards | — |
 | 7 | Hunter rankings | — |
 | 8 | Nearby hunters and parties | — |
@@ -200,6 +200,15 @@ The app is built one phase at a time. **Each phase ends with something that runs
   - Weigh-ins (`logWeighIn`) and the BMI history.
   - The avatar: 5 stages plus the aura.
 - **Exit checks:** the equipment and load tests pass, and a simulated 30 days at Lv 12 swaps the dumbbell exercises in correctly.
+- **Result (2026-10-29):**
+  - **Catalogs:** `functions/src/catalog/equipment.json` (11 items, unlock level, rarity) and `exercises.json` (32 exercises, each with its equipment, body area, reps or seconds, a bodyweight alternative, and for loaded ones the start, step and maximum as shares of body weight). Both are copied to the web app by `pnpm sync:catalog`.
+  - **Quests:** the four core tasks stay as in the manhwa. Each day adds equipment exercises (`program/training.ts → trainingTasks`). One comes from the newest unlocked equipment, so a new item shows up straight away. After Awakening Week a second comes from a different body area. Sets are 3, or 2 in Awakening Week. Low-impact hunters never get jump rope or swings. An item that is unlocked but not owned gives its bodyweight alternative, as does any combined exercise missing one of its items.
+  - **Loads:** sets are logged with the weight. Weights over the level-scaled body-weight limit are refused, and a jump of more than two steps over the target is marked suspicious; three marks set `flagged`. Two sessions at target add a step, and two unfinished ones (counted at the daily reset) take one off.
+  - **Design change:** loads and the unlocked inventory are maps on the hunter document rather than a `state/loads` document and an `inventory` subcollection. The transaction already reads the hunter, so they cost nothing extra.
+  - **Weigh-ins:** `logWeighIn` saves `weighIns/{date}` and updates the profile. Changes over 15 kg are refused as typos, and awakening records the first point. The app prompts after 14 days.
+  - **Screens:** set logger with a weight field, "Item acquired" notices on level-up, `/inventory` (rarity tiles, silhouettes with unlock level, owned toggle, exercises and current loads), and `/hunter` (avatar, phase ladder, trial progress, weigh-in and weight history with a table view). The avatar has 5 stages by rank, and its aura grows with total stats.
+  - **Status Check:** chips now follow each task's body area, plus "weights" after loaded work and "grip" after the pull-up bar.
+  - **Checks:** unit tests cover unlocks, the 30-day Lv 12 dumbbell rotation, stand-ins, combined equipment, low impact, loads and limits. Emulator tests replay 30 days at Lv 12 with overloads, the switch from stand-ins to owned dumbbells, deload, weight limits and flagging, the unlock notice and weigh-ins. The browser playthrough covered an equipment set, the Lv 12 dumbbell unlock, the inventory toggle, a 5 kg set the next day and a weigh-in, with no errors.
 
 ### Phase 6: Shadows and rewards
 **Goal:** the manhwa's reward systems.

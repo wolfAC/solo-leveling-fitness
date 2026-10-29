@@ -3,7 +3,7 @@
 import { httpsCallable } from "firebase/functions";
 
 import { firebase } from "@/lib/firebase";
-import type { Activity, BmiBand, PaceClass, PenaltyState, Rank, StatName, Verification } from "@/lib/game";
+import type { Activity, BmiBand, PaceClass, PenaltyState, Rank, Rarity, StatName, Verification } from "@/lib/game";
 
 function call<In, Out>(name: string) {
   return async (data: In): Promise<Out> => (await httpsCallable<In, Out>(firebase().functions, name)(data)).data;
@@ -40,6 +40,15 @@ export interface ProgressResult {
   bonuses: ("firstQuest" | "first1km" | "streak3")[];
   counted: number;
   verification: Verification;
+  unlocked: { id: string; label: string; rarity: Rarity }[];
+  nextKg: number | null;
+}
+
+export interface WeighInResult {
+  weightKg: number;
+  bmi: number;
+  bmiBand: BmiBand;
+  previous: { weightKg: number; bmi: number };
 }
 
 export interface TrackPoint {
@@ -77,11 +86,15 @@ export const submitCardio = call<TrackInput & { date: string; taskId: string }, 
 export const submitTrial = call<TrackInput, TrialResult>("submitTrial");
 
 export const submitQuestProgress = call<
-  { date: string; taskId: string; amount: number; verification?: "camera" | "sensor"; repTimes?: number[] },
+  { date: string; taskId: string; amount: number; verification?: "camera" | "sensor"; repTimes?: number[]; kg?: number },
   ProgressResult
 >(
   "submitQuestProgress",
 );
+
+export const updateOwnedEquipment = call<{ owned: string[] }, { owned: string[] }>("updateOwnedEquipment");
+
+export const logWeighIn = call<{ weightKg: number }, WeighInResult>("logWeighIn");
 
 export const allocateStats = call<{ stat: StatName; points: number }, Record<StatName, number>>("allocateStats");
 

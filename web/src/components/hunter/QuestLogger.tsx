@@ -8,7 +8,7 @@ import { DungeonMap } from "@/components/hunter/DungeonMap";
 import { repModes, RepSession, type RepMode } from "@/components/hunter/RepSession";
 import { Rule, SystemWindow } from "@/components/system/SystemWindow";
 import { submitCardio, submitQuestProgress, type ProgressResult, type TrackInput } from "@/lib/api";
-import type { Quest, QuestTask } from "@/lib/game";
+import { EXERCISE_LABEL, type Quest, type QuestTask } from "@/lib/game";
 import { decodePolyline, formatPace } from "@/lib/geo/route";
 import type { Exercise } from "@/lib/pose/counters";
 
@@ -32,7 +32,13 @@ export function QuestLogger({ quest, onResult }: { quest: Quest; onResult: (r: P
   };
   const fail = (e: unknown) => setError(e instanceof Error ? e.message : "Could not log that.");
   const log = useMutation({
-    mutationFn: (v: { taskId: string; amount: number; verification?: "camera" | "sensor"; repTimes?: number[] }) =>
+    mutationFn: (v: {
+      taskId: string;
+      amount: number;
+      verification?: "camera" | "sensor";
+      repTimes?: number[];
+      kg?: number;
+    }) =>
       submitQuestProgress({ date: quest.date, ...v }),
     onSuccess: done,
     onError: (e) => {
@@ -70,15 +76,24 @@ export function QuestLogger({ quest, onResult }: { quest: Quest; onResult: (r: P
   return (
     <SystemWindow title="Log progress" icon="none">
       <ul className="space-y-4 text-left">
-        {quest.tasks.map((task) => (
-          <TaskRow
-            key={task.id}
-            task={task}
-            busy={log.isPending}
-            onLog={(amount) => log.mutate({ taskId: task.id, amount })}
-            onVerify={(mode) => setSession(task.kind === "cardio" ? { kind: "cardio", task } : { kind: "reps", task, mode })}
-          />
-        ))}
+        {quest.tasks.map((task) =>
+          task.exerciseId ? (
+            <EquipmentRow
+              key={task.id}
+              task={task}
+              busy={log.isPending}
+              onLog={(amount, kg) => log.mutate({ taskId: task.id, amount, ...(kg === undefined ? {} : { kg }) })}
+            />
+          ) : (
+            <TaskRow
+              key={task.id}
+              task={task}
+              busy={log.isPending}
+              onLog={(amount) => log.mutate({ taskId: task.id, amount })}
+              onVerify={(mode) => setSession(task.kind === "cardio" ? { kind: "cardio", task } : { kind: "reps", task, mode })}
+            />
+          ),
+        )}
       </ul>
       <Rule className="my-4" />
       <p className="text-[0.75em] opacity-70">[Verified entries earn full XP. Typed-in amounts earn half.]</p>
@@ -93,6 +108,98 @@ export function QuestLogger({ quest, onResult }: { quest: Quest; onResult: (r: P
 
 const MODE_LABEL: Record<RepMode, string> = { camera: "Camera", proximity: "Proximity" };
 
+const unitSuffix = (unit: QuestTask["unit"]) => (unit === "km" ? " km" : unit === "sec" ? " s" : "");
+
+/**
+ * An equipment exercise (docs/PLAN.md → §4): logged set by set, with the load
+ * used. The target load is filled in; the server bounds what it accepts.
+ */
+function EquipmentRow({
+  task,
+  busy,
+  onLog,
+}: {
+  task: QuestTask;
+  busy: boolean;
+  onLog: (amount: number, kg?: number) => void;
+}) {
+  const perSet = task.perSet ?? task.target;
+  const [amount, setAmount] = useState(String(perSet));
+  const [kg, setKg] = useState(task.load ? String(task.load.kg) : "");
+  const remaining = Math.max(0, task.target - task.done);
+  const done = remaining === 0;
+  const unit = unitSuffix(task.unit);
+  const each = task.load?.perHand ? " each" : "";
+  const standIn = task.standInFor ? EXERCISE_LABEL.get(task.standInFor) : null;
+
+  const submit = () => {
+    const a = Number(amount);
+    const k = Number(kg);
+    if (!(a > 0)) return;
+    if (task.load && !(k > 0)) return;
+    onLog(Math.min(a, 300), task.load ? k : undefined);
+  };
+
+  return (
+    <li>
+      <div className="mb-1 flex justify-between gap-3 text-[0.9em]">
+        <span>-{task.label}</span>
+        <span className={done ? "text-sys-green" : undefined}>{done ? "Cleared" : `${remaining}${unit} left`}</span>
+      </div>
+      <p className="mb-2 text-[0.75em] opacity-85">
+        {task.sets} × {perSet}
+        {unit}
+        {task.load && (
+          <>
+            {" "}
+            @ <span className="text-sys-gold">{task.load.kg} kg</span>
+            {each}
+          </>
+        )}
+        {standIn && <span className="block normal-case opacity-80">Stand-in for {standIn}: acquire the item to use it.</span>}
+      </p>
+      {(task.setsLogged ?? []).length > 0 && (
+        <ol className="mb-2 flex flex-wrap gap-x-3 text-[0.7em] opacity-75">
+          {task.setsLogged!.map((set, i) => (
+            <li key={set.at + "-" + i}>
+              Set {i + 1}: {set.amount}
+              {unit}
+              {set.kg !== null && ` @ ${set.kg} kg`}
+            </li>
+          ))}
+        </ol>
+      )}
+      {!done && (
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="text-[0.7em] tracking-wider uppercase">
+            {task.unit === "sec" ? "Seconds" : "Reps"}
+            <input
+              inputMode="numeric"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value.replace(/[^0-9]/g, ""))}
+              className="mt-1 block min-h-11 w-20 border border-white/60 bg-transparent px-2 text-base"
+            />
+          </label>
+          {task.load && (
+            <label className="text-[0.7em] tracking-wider uppercase">
+              kg{each}
+              <input
+                inputMode="decimal"
+                value={kg}
+                onChange={(e) => setKg(e.target.value.replace(/[^0-9.]/g, ""))}
+                className="mt-1 block min-h-11 w-20 border border-white/60 bg-transparent px-2 text-base"
+              />
+            </label>
+          )}
+          <LogButton primary disabled={busy} onClick={submit}>
+            Log set
+          </LogButton>
+        </div>
+      )}
+    </li>
+  );
+}
+
 function TaskRow({
   task,
   busy,
@@ -106,7 +213,7 @@ function TaskRow({
 }) {
   const remaining = Math.max(0, Math.round((task.target - task.done) * 10) / 10);
   const steps = task.unit === "km" ? KM_STEPS : REP_STEPS;
-  const unit = task.unit === "km" ? " km" : "";
+  const unit = unitSuffix(task.unit);
   const done = remaining === 0;
   const verified = task.verification !== "manual";
   const modes = task.kind === "cardio" ? [] : repModes(task.id);

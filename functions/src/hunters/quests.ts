@@ -1,8 +1,12 @@
 import { awakeningDayFor, dailyQuest } from "../program/progression.js";
+import { trainingTasks } from "../program/training.js";
 import type { HunterDoc, QuestDoc } from "./model.js";
 
-type QuestInputs = Pick<HunterDoc, "program" | "trainedDaysInPhase" | "missedStreak" | "awakeningStartedOn"> &
-  Partial<Pick<HunterDoc, "nextAdjustments">>;
+type QuestInputs = Pick<
+  HunterDoc,
+  "program" | "trainedDaysInPhase" | "missedStreak" | "awakeningStartedOn" | "level" | "ownedEquipment" | "profile"
+> &
+  Partial<Pick<HunterDoc, "nextAdjustments" | "loads">>;
 
 /** A fresh daily quest for `date`, built from the hunter's current program. */
 export function buildQuest(hunter: QuestInputs, date: string, now: number): QuestDoc {
@@ -14,13 +18,23 @@ export function buildQuest(hunter: QuestInputs, date: string, now: number): Ques
     missedStreak: hunter.missedStreak,
     adjustments: hunter.nextAdjustments ?? null,
   });
+  const training = trainingTasks({
+    level: hunter.level,
+    ownedEquipment: hunter.ownedEquipment,
+    lowImpact: hunter.program.lowImpact,
+    dayIndex: Math.max(0, Math.round((Date.parse(date) - Date.parse(hunter.awakeningStartedOn)) / 86_400_000)),
+    awakening: awakeningDay !== null,
+    bodyKg: hunter.profile.weightKg,
+    loads: hunter.loads ?? {},
+    factors: hunter.nextAdjustments?.factors,
+  });
   return {
     date,
     phase: hunter.program.phase,
     awakeningDay,
     // Every task starts manual; it becomes verified once verified reports
     // cover its target (§3a).
-    tasks: tasks.map((t) => ({ ...t, done: 0, verifiedDone: 0, completedAt: null, verification: "manual", runs: [] })),
+    tasks: [...tasks, ...training].map((t) => ({ ...t, done: 0, verifiedDone: 0, completedAt: null, verification: "manual" })),
     status: "active",
     feedbackSubmitted: false,
     xpEarned: 0,

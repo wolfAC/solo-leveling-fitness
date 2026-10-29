@@ -1,11 +1,11 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { doc, onSnapshot } from "firebase/firestore";
+import { collection, doc, getDocs, limit, onSnapshot, orderBy, query } from "firebase/firestore";
 import { useEffect } from "react";
 
 import { firebase } from "@/lib/firebase";
-import type { Hunter, Quest } from "@/lib/game";
+import type { Hunter, Quest, WeighIn } from "@/lib/game";
 
 /**
  * Live Firestore document mirrored into the query cache. The listener is the
@@ -43,4 +43,16 @@ export function useHunter(uid: string | null) {
 
 export function useQuest(uid: string | null, date: string | null) {
   return useLiveDoc<Quest>(["quest", uid, date], uid && date ? `hunters/${uid}/dailyQuests/${date}` : null);
+}
+
+/** Weigh-ins, newest first: a one-off read, refreshed after each new weigh-in. */
+export function useWeighIns(uid: string | null) {
+  return useQuery<WeighIn[]>({
+    queryKey: ["weighIns", uid],
+    enabled: uid !== null,
+    queryFn: async () => {
+      const q = query(collection(firebase().db, `hunters/${uid}/weighIns`), orderBy("date", "desc"), limit(26));
+      return (await getDocs(q)).docs.map((d) => d.data() as WeighIn);
+    },
+  });
 }

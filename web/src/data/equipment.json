@@ -1,0 +1,16 @@
+{
+  "$comment": "Home-gym unlocks (docs/PLAN.md → §4). unlockLevel is the level that grants the item; quests use it once the hunter also owns it.",
+  "equipment": [
+    { "id": "bodyweight", "label": "Bodyweight", "unlockLevel": 1, "rarity": "base", "ownedByDefault": true },
+    { "id": "jump-rope", "label": "Jump rope", "unlockLevel": 3, "rarity": "common" },
+    { "id": "resistance-bands", "label": "Resistance bands", "unlockLevel": 5, "rarity": "common" },
+    { "id": "pull-up-bar", "label": "Pull-up bar", "unlockLevel": 8, "rarity": "uncommon" },
+    { "id": "dumbbells", "label": "Dumbbells", "unlockLevel": 12, "rarity": "uncommon" },
+    { "id": "ab-wheel-parallettes", "label": "Ab wheel / parallettes", "unlockLevel": 16, "rarity": "uncommon" },
+    { "id": "kettlebell", "label": "Kettlebell", "unlockLevel": 20, "rarity": "rare" },
+    { "id": "adjustable-bench", "label": "Adjustable bench", "unlockLevel": 25, "rarity": "rare" },
+    { "id": "ez-bar", "label": "EZ bar", "unlockLevel": 30, "rarity": "epic" },
+    { "id": "barbell", "label": "Barbell + plates + squat stand", "unlockLevel": 40, "rarity": "epic" },
+    { "id": "weighted-vest", "label": "Weighted vest", "unlockLevel": 50, "rarity": "legendary" }
+  ]
+}

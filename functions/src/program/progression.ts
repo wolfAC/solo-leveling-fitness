@@ -126,8 +126,10 @@ export interface QuestTask {
   id: string;
   kind: TaskKind;
   label: string;
+  /** Body area trained, for Status Check chips and adjustments. */
+  category: AdjustCategory;
   target: number;
-  unit: "reps" | "km";
+  unit: "reps" | "km" | "sec";
 }
 
 /** The day's quest: one cardio task plus push-ups, sit-ups and squats. */
@@ -153,16 +155,31 @@ export function dailyQuest(input: QuestInputs): QuestTask[] {
   const cardioLabel = input.adjustments?.forceWalk && phase.mode !== "walk" ? "Walk" : phase.label;
 
   return [
-    { id: "cardio", kind: "cardio", label: cardioLabel, target: km, unit: "km" },
+    { id: "cardio", kind: "cardio", label: cardioLabel, category: "cardio", target: km, unit: "km" },
     {
       id: "pushups",
       kind: "strength",
       label: swapped("pushups", program.phase < 3 ? "Knee push-ups" : "Push-ups"),
+      category: "upper",
       target: reps(program.baseReps.pushups, "upper"),
       unit: "reps",
     },
-    { id: "situps", kind: "strength", label: swapped("situps", "Sit-ups"), target: reps(program.baseReps.situps, "core"), unit: "reps" },
-    { id: "squats", kind: "strength", label: swapped("squats", "Squats"), target: reps(program.baseReps.squats, "lower"), unit: "reps" },
+    {
+      id: "situps",
+      kind: "strength",
+      label: swapped("situps", "Sit-ups"),
+      category: "core",
+      target: reps(program.baseReps.situps, "core"),
+      unit: "reps",
+    },
+    {
+      id: "squats",
+      kind: "strength",
+      label: swapped("squats", "Squats"),
+      category: "lower",
+      target: reps(program.baseReps.squats, "lower"),
+      unit: "reps",
+    },
   ];
 }
 

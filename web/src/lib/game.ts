@@ -1,6 +1,9 @@
 // Client view of the documents Cloud Functions write. The server is the
 // source of truth (functions/src/hunters/model.ts); keep the two in step.
 
+import equipmentCatalog from "@/data/equipment.json";
+import exerciseCatalog from "@/data/exercises.json";
+
 export type Rank = "E" | "D" | "C" | "B" | "A" | "S";
 export type StatName = "strength" | "agility" | "sense" | "vitality" | "intelligence";
 export type Activity = "none" | "light" | "active" | "very-active";
@@ -36,6 +39,17 @@ export interface Hunter {
   suggestedGear: string[];
   lastTrialDate?: string | null;
   lastTrial?: { phase: number; passed: boolean; reason: string | null; at: number } | null;
+  ownedEquipment: string[];
+  unlockedEquipment?: Record<string, number>;
+  loads?: Record<string, { kg: number; successStreak: number; failStreak: number }>;
+  lastWeighInDate?: string | null;
+}
+
+export interface WeighIn {
+  date: string;
+  weightKg: number;
+  bmi: number;
+  bmiBand: BmiBand;
 }
 
 /**
@@ -52,6 +66,14 @@ export const TRIALS: Record<number, { label: string; distanceKm: number }> = {
 };
 const PHASE_MIN_LEVEL: Record<number, number> = { 2: 6, 3: 11, 4: 21, 5: 36, 6: 51, 7: 71 };
 const TRIAL_MIN_DAYS = 10;
+
+const WEIGH_IN_DAYS = 14;
+
+/** The fortnightly re-weigh is due (§4). */
+export function weighInDue(h: Hunter): boolean {
+  const last = h.lastWeighInDate ?? h.awakeningStartedOn;
+  return (Date.parse(h.currentQuestDate) - Date.parse(last)) / 86_400_000 >= WEIGH_IN_DAYS;
+}
 
 /** Whether the trial out of the current phase is open today. */
 export function trialOpen(h: Hunter): boolean {
@@ -86,13 +108,21 @@ export interface QuestTask {
   id: string;
   kind: "cardio" | "strength";
   label: string;
+  category?: string;
   target: number;
-  unit: "reps" | "km";
+  unit: "reps" | "km" | "sec";
   done: number;
   verifiedDone?: number;
   verification: Verification;
   runs?: RunRecord[];
   completedAt: number | null;
+  /** Equipment exercises only. */
+  exerciseId?: string;
+  sets?: number;
+  perSet?: number;
+  load?: { kg: number; stepKg: number; perHand: boolean } | null;
+  standInFor?: string | null;
+  setsLogged?: { amount: number; kg: number | null; at: number }[];
 }
 
 export interface Quest {
@@ -151,15 +181,48 @@ export const CARDIO_PHASE_NAMES: Record<number, string> = {
   7: "Monarch",
 };
 
-export const EQUIPMENT: { id: string; label: string }[] = [
-  { id: "jump-rope", label: "Jump rope" },
-  { id: "resistance-bands", label: "Resistance bands" },
-  { id: "pull-up-bar", label: "Pull-up bar" },
-  { id: "dumbbells", label: "Dumbbells" },
-  { id: "ab-wheel-parallettes", label: "Ab wheel / parallettes" },
-  { id: "kettlebell", label: "Kettlebell" },
-  { id: "adjustable-bench", label: "Adjustable bench" },
-  { id: "ez-bar", label: "EZ bar" },
-  { id: "barbell", label: "Barbell + plates" },
-  { id: "weighted-vest", label: "Weighted vest" },
-];
+export type Rarity = "base" | "common" | "uncommon" | "rare" | "epic" | "legendary";
+
+export interface EquipmentItem {
+  id: string;
+  label: string;
+  unlockLevel: number;
+  rarity: Rarity;
+  ownedByDefault?: boolean;
+}
+
+export interface ExerciseInfo {
+  id: string;
+  label: string;
+  equipment: string[];
+  category: string;
+  unit: "reps" | "sec";
+  reps: number;
+  alt?: string;
+  load?: { perHand: boolean };
+}
+
+/** Home-gym items, from the shared catalog (functions/src/catalog/equipment.json). */
+export const ALL_EQUIPMENT = equipmentCatalog.equipment as EquipmentItem[];
+/** Items a hunter can mark as owned; bodyweight is always there. */
+export const EQUIPMENT = ALL_EQUIPMENT.filter((e) => !e.ownedByDefault);
+export const EXERCISES = exerciseCatalog.exercises as ExerciseInfo[];
+export const EXERCISE_LABEL = new Map(
+  [...exerciseCatalog.exercises, ...exerciseCatalog.alternatives].map((e) => [e.id, e.label]),
+);
+
+/**
+ * Status Check areas for the day's tasks, mirrored from
+ * functions/src/program/training.ts → trainedAreas.
+ */
+export function trainedAreas(tasks: QuestTask[]): Set<string> {
+  const areas = new Set<string>(["general"]);
+  for (const t of tasks) {
+    const category = t.category ?? TASK_CATEGORY[t.id];
+    if (category) areas.add(category);
+    if (t.load) areas.add("weights");
+    const ex = t.exerciseId && !t.standInFor ? EXERCISES.find((e) => e.id === t.exerciseId) : undefined;
+    if (ex?.equipment.includes("pull-up-bar")) areas.add("grip");
+  }
+  return areas;
+}

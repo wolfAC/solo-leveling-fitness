@@ -7,6 +7,7 @@ import { validate } from "../lib/validate.js";
 import { addXp, rankForLevel, xpToNext, type Rank } from "../program/leveling.js";
 import { checkRepTiming } from "../program/reps.js";
 import { FIRST_TIME_BONUS, questCompleteXp, taskXp, type FirstTimeKey, type Verification } from "../program/rewards.js";
+import { checkLoad, exerciseById, newlyUnlocked, nextLoad, type Rarity } from "../program/training.js";
 import type { HunterDoc, QuestDoc, RunRecord } from "./model.js";
 import { assertNoPenalty } from "./penalty.js";
 
@@ -18,6 +19,8 @@ interface ProgressInput {
   /** "camera" or "sensor" reps send the ms offset of each rep; absent means manual. */
   verification?: "camera" | "sensor";
   repTimes?: number[];
+  /** Load used for this set; required on loaded equipment exercises. */
+  kg?: number;
 }
 
 const schema: Schema = {
@@ -30,6 +33,7 @@ const schema: Schema = {
     amount: { type: "number", exclusiveMinimum: 0, maximum: 300 },
     verification: { enum: ["camera", "sensor"] },
     repTimes: { type: "array", maxItems: 300, items: { type: "number", minimum: 0 } },
+    kg: { type: "number", exclusiveMinimum: 0, maximum: 500 },
   },
 };
 
@@ -50,6 +54,10 @@ export interface ProgressResult {
   /** What the server counted, which can be less than what was sent. */
   counted: number;
   verification: Verification;
+  /** Equipment the level-up unlocked: the "Item acquired" notices. */
+  unlocked: { id: string; label: string; rarity: Rarity }[];
+  /** The next session's load, when a loaded exercise was finished. */
+  nextKg: number | null;
 }
 
 /** Logs reps or distance against today's quest and awards XP on the server. */
@@ -68,7 +76,7 @@ export async function submitQuestProgress(db: Firestore, uid: string, data: unkn
     verification = input.verification;
   }
 
-  return applyProgress(db, uid, { date: input.date, taskId: input.taskId, amount, verification }, now);
+  return applyProgress(db, uid, { date: input.date, taskId: input.taskId, amount, verification, kg: input.kg }, now);
 }
 
 export interface ProgressReport {
@@ -80,7 +88,11 @@ export interface ProgressReport {
   run?: RunRecord;
   /** Restrict the report to one kind of task. */
   kind?: "cardio" | "strength";
+  kg?: number;
 }
+
+/** Suspicious loads allowed before the hunter is flagged for review (§3a). */
+const FLAG_AFTER = 3;
 
 /**
  * Adds an already-checked amount to today's task inside a transaction, then
@@ -108,6 +120,19 @@ export async function applyProgress(db: Firestore, uid: string, report: Progress
       throw new HttpsError("invalid-argument", `At most ${MAX_KM_PER_REPORT} km per report.`);
     }
 
+    // Loaded exercises: the weight is bounded, never trusted (§3a).
+    let loadFlags = hunter.loadFlags ?? 0;
+    if (task.load) {
+      if (report.kg === undefined) throw new HttpsError("invalid-argument", "Enter the weight you used.");
+      const rule = exerciseById(task.exerciseId!)?.load;
+      const check = rule ? checkLoad(report.kg, task.load, rule, hunter.profile.weightKg, hunter.level) : { ok: true as const, suspicious: false };
+      if (!check.ok) throw new HttpsError("invalid-argument", "That weight is beyond what the System can accept at your level.");
+      if (check.suspicious) loadFlags += 1;
+      task.setsLogged = [...(task.setsLogged ?? []), { amount: report.amount, kg: report.kg, at: now }];
+    } else if (task.exerciseId) {
+      task.setsLogged = [...(task.setsLogged ?? []), { amount: report.amount, kg: null, at: now }];
+    }
+
     const awakening = quest.awakeningDay !== null;
     const wasDone = task.done >= task.target;
     const cap = task.target * DONE_CAP_FACTOR;
@@ -131,10 +156,19 @@ export async function applyProgress(db: Firestore, uid: string, report: Progress
       xpGained += FIRST_TIME_BONUS[key];
     };
 
+    const loads = { ...(hunter.loads ?? {}) };
+    let nextKg: number | null = null;
     if (taskCompleted) {
       task.completedAt = now;
       xpGained += taskXp(task.kind, task.verification, awakening);
       if (task.kind === "cardio" && task.done >= 1) award("first1km");
+      if (task.load && task.exerciseId) {
+        // A session succeeds when every set was at the target load or more.
+        const success = (task.setsLogged ?? []).every((set) => (set.kg ?? 0) >= task.load!.kg);
+        const current = loads[task.exerciseId] ?? { kg: task.load.kg, successStreak: 0, failStreak: 0 };
+        loads[task.exerciseId] = nextLoad(current, success, task.load.stepKg);
+        nextKg = loads[task.exerciseId].kg;
+      }
     }
 
     const questCompleted = quest.tasks.every((t) => t.done >= t.target);
@@ -155,6 +189,9 @@ export async function applyProgress(db: Firestore, uid: string, report: Progress
     quest.xpEarned += xpGained;
     const leveled = addXp(hunter.level, hunter.xp, xpGained, awakening);
     const rank = rankForLevel(leveled.level);
+    const unlocked = newlyUnlocked(hunter.level, leveled.level);
+    const unlockedEquipment = { ...(hunter.unlockedEquipment ?? {}) };
+    for (const item of unlocked) unlockedEquipment[item.id] = now;
 
     tx.set(qRef, quest);
     tx.update(hRef, {
@@ -167,6 +204,10 @@ export async function applyProgress(db: Firestore, uid: string, report: Progress
       trainedDaysInPhase,
       missedStreak,
       firstTime,
+      loads,
+      loadFlags,
+      flagged: (hunter.flagged ?? false) || loadFlags >= FLAG_AFTER,
+      unlockedEquipment,
     });
 
     return {
@@ -180,6 +221,8 @@ export async function applyProgress(db: Firestore, uid: string, report: Progress
       bonuses,
       counted: added,
       verification: task.verification,
+      unlocked: unlocked.map(({ id, label, rarity }) => ({ id, label, rarity })),
+      nextKg,
     };
   });
 }

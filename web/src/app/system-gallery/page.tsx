@@ -2,6 +2,7 @@
 
 import { notFound } from "next/navigation";
 
+import { Avatar } from "@/components/hunter/Avatar";
 import { Hl, SystemWindow, type Era } from "@/components/system/SystemWindow";
 import {
   DailyQuestWindow,
@@ -23,6 +24,19 @@ export default function SystemGalleryPage() {
       <div className="grid gap-12 md:grid-cols-2">
         <EraColumn era="awakened" label="Awakened (ranks E–C)" />
         <EraColumn era="monarch" label="Monarch (B rank and up)" />
+      </div>
+
+      <h2 className="mt-12 mb-4 text-sm tracking-widest text-sys-blue uppercase">Avatar stages</h2>
+      <div className="flex flex-wrap gap-4">
+        {(["E", "D", "C", "B", "A", "S"] as const).map((rank, i) => (
+          <figure key={rank} className="text-center text-xs">
+            <Avatar
+              hunter={{ rank, stats: { strength: 10 + i * 30, agility: 10 + i * 30, sense: 10 + i * 20, vitality: 10 + i * 30, intelligence: 10 + i * 20 } }}
+              className="w-28"
+            />
+            <figcaption>Rank {rank}</figcaption>
+          </figure>
+        ))}
       </div>
     </main>
   );

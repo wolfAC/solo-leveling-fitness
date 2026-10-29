@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { EquipmentIcon } from "@/components/hunter/EquipmentIcon";
 import { HunterGate } from "@/components/hunter/HunterGate";
 import { HunterHeader } from "@/components/hunter/HunterHeader";
 import { useNoticeQueue } from "@/components/hunter/NoticeQueue";
@@ -11,10 +12,10 @@ import { QuestLogger } from "@/components/hunter/QuestLogger";
 import { RankUpTrial, TrialResultNotice } from "@/components/hunter/RankUpTrial";
 import { StatusCheck } from "@/components/hunter/StatusCheck";
 import { Hl, SystemButton, SystemWindow } from "@/components/system/SystemWindow";
-import { DailyQuestWindow, LevelUpWindow } from "@/components/system/windows";
+import { DailyQuestWindow, ItemAcquiredWindow, LevelUpWindow } from "@/components/system/windows";
 import { devAdvanceDay, type PenaltyResult, type ProgressResult } from "@/lib/api";
 import { devClockSkew, setDevClockSkew, usingEmulators } from "@/lib/auth";
-import type { Hunter } from "@/lib/game";
+import { weighInDue, type Hunter } from "@/lib/game";
 import { useQuest } from "@/lib/hunter";
 import { useQuestNotifications } from "@/lib/native/notifications";
 
@@ -82,6 +83,16 @@ function Dashboard({ uid, hunter }: { uid: string; hunter: Hunter }) {
       );
     }
     if (r.levelsGained > 0) notices.push(<LevelUpWindow level={r.level} />);
+    for (const item of r.unlocked ?? []) {
+      notices.push(
+        <ItemAcquiredWindow
+          item={item.label}
+          rarity={item.rarity}
+          icon={<EquipmentIcon id={item.id} />}
+          description="Unlocked. Mark it as owned in the inventory to add its exercises to your quests."
+        />,
+      );
+    }
     if (r.rankChanged) {
       notices.push(
         <SystemWindow title="Notice">
@@ -148,10 +159,22 @@ function Dashboard({ uid, hunter }: { uid: string; hunter: Hunter }) {
         <p className="text-center text-sm opacity-70">Loading today&apos;s quest…</p>
       )}
 
-      <nav className="mx-auto flex w-full max-w-[30rem] justify-center gap-3">
-        <Link href="/gear/" className="min-h-11 border border-white/60 px-4 py-3 text-xs tracking-wider uppercase hover:bg-white/10">
-          Gear
+      {weighInDue(hunter) && (
+        <Link href="/hunter/" className="mx-auto text-center text-xs tracking-wider text-sys-gold uppercase underline-offset-4 hover:underline">
+          [Re-weigh due · update your status]
         </Link>
+      )}
+
+      <nav className="mx-auto flex w-full max-w-[30rem] flex-wrap justify-center gap-3">
+        {[
+          ["/hunter/", "Hunter"],
+          ["/inventory/", "Inventory"],
+          ["/gear/", "Gear"],
+        ].map(([href, label]) => (
+          <Link key={href} href={href} className="min-h-11 border border-white/60 px-4 py-3 text-xs tracking-wider uppercase hover:bg-white/10">
+            {label}
+          </Link>
+        ))}
       </nav>
 
       {usingEmulators && <DevTools />}

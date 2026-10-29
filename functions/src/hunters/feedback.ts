@@ -7,7 +7,7 @@ import gearCatalog from "../catalog/gear.json" with { type: "json" };
 import { hunterRef, questRef } from "../lib/admin.js";
 import { validate } from "../lib/validate.js";
 import { evaluateFeedback, type Answer, type FeedbackOutcome } from "../program/feedbackRules.js";
-import { TASK_CATEGORY } from "../program/progression.js";
+import { trainedAreas } from "../program/training.js";
 import type { HunterDoc, QuestDoc } from "./model.js";
 
 interface FeedbackInput {
@@ -64,7 +64,7 @@ export async function submitFeedback(db: Firestore, uid: string, data: unknown, 
     if (quest.feedbackSubmitted) throw new HttpsError("already-exists", "Today's Status Check is done.");
 
     // Chips must belong to an area trained today, or to General.
-    const trained = new Set<string>(["general", ...quest.tasks.map((t) => TASK_CATEGORY[t.id]).filter(Boolean)]);
+    const trained = new Set(trainedAreas(quest.tasks));
     for (const a of input.answers) {
       const category = CHIP_CATEGORY.get(a.chipId);
       if (!category) throw new HttpsError("invalid-argument", `Unknown chip ${a.chipId}.`);

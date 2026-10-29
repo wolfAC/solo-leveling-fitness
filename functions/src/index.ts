@@ -3,6 +3,7 @@ import { HttpsError } from "firebase-functions/v2/https";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 
 import { completeAwakening as awaken } from "./hunters/awakening.js";
+import { logWeighIn as weighIn, updateOwnedEquipment as setOwned } from "./hunters/body.js";
 import { submitCardio as logCardio } from "./hunters/cardio.js";
 import { submitFeedback as checkStatus, trackGearClick as logGearClick } from "./hunters/feedback.js";
 import { enterPenaltyZone as enterZone, expirePenalties, submitPenaltyProgress as logPenalty } from "./hunters/penalty.js";
@@ -42,6 +43,15 @@ export const submitCardio = signedInCall("submitCardio", async (uid, request) =>
 export const submitTrial = signedInCall("submitTrial", async (uid, request) => {
   const db = adminDb();
   return attemptTrial(db, uid, request.data, await serverNow(db));
+});
+
+export const updateOwnedEquipment = signedInCall("updateOwnedEquipment", async (uid, request) =>
+  setOwned(adminDb(), uid, request.data),
+);
+
+export const logWeighIn = signedInCall("logWeighIn", async (uid, request) => {
+  const db = adminDb();
+  return weighIn(db, uid, request.data, await serverNow(db));
 });
 
 export const allocateStats = signedInCall("allocateStats", async (uid, request) => allocate(adminDb(), uid, request.data));

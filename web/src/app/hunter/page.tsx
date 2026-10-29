@@ -1,0 +1,143 @@
+"use client";
+
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
+import { useState } from "react";
+
+import { Avatar, AVATAR_STAGE_NAMES, avatarStage } from "@/components/hunter/Avatar";
+import { HunterGate } from "@/components/hunter/HunterGate";
+import { WeightHistory } from "@/components/hunter/WeightHistory";
+import { Hl, Rule, SystemButton, SystemWindow } from "@/components/system/SystemWindow";
+import { logWeighIn, type WeighInResult } from "@/lib/api";
+import { BMI_LABEL, CARDIO_PHASE_NAMES, TRIALS, weighInDue, type Hunter } from "@/lib/game";
+import { useWeighIns } from "@/lib/hunter";
+
+export default function HunterPage() {
+  return <HunterGate need="hunter">{({ user, hunter }) => <Program uid={user.uid} hunter={hunter!} />}</HunterGate>;
+}
+
+/**
+ * The hunter's program (docs/PLAN.md → §7 Program): avatar, the walk → run
+ * ladder with progress to the next trial, and the weigh-in with BMI history.
+ */
+function Program({ uid, hunter }: { uid: string; hunter: Hunter }) {
+  const stage = avatarStage(hunter.rank);
+  const phase = hunter.program.phase;
+  const trial = TRIALS[phase];
+  const days = Math.min(10, hunter.trainedDaysInPhase);
+
+  return (
+    <main className="flex flex-1 flex-col gap-6 px-4 py-6">
+      <Link href="/" className="mx-auto w-full max-w-[30rem] text-xs tracking-[0.2em] uppercase opacity-80 hover:opacity-100">
+        ← Daily quest
+      </Link>
+
+      <SystemWindow title="Hunter" icon="none">
+        <Avatar hunter={hunter} className="mx-auto w-40" />
+        <p className="mt-2 text-[0.85em]">
+          [{AVATAR_STAGE_NAMES[stage]}] · Rank <Hl tone="green">{hunter.rank}</Hl> · Lv {hunter.level}
+        </p>
+      </SystemWindow>
+
+      <SystemWindow title="Program" icon="none">
+        <ol className="space-y-1.5 text-left text-[0.85em]">
+          {Object.entries(CARDIO_PHASE_NAMES).map(([n, name]) => {
+            const p = Number(n);
+            return (
+              <li
+                key={n}
+                className={p === phase ? "text-sys-green" : p < phase ? "opacity-60" : "opacity-40"}
+                aria-current={p === phase ? "step" : undefined}
+              >
+                {p < phase ? "✓" : p === phase ? "▶" : "·"} Phase {n}: {name}
+              </li>
+            );
+          })}
+        </ol>
+        {trial && (
+          <>
+            <Rule className="my-4" />
+            <p className="text-[0.8em]">Next trial: {trial.label}</p>
+            <div
+              className="mt-2 h-1.5 bg-white/10"
+              role="progressbar"
+              aria-label="Days trained toward the trial"
+              aria-valuenow={days}
+              aria-valuemin={0}
+              aria-valuemax={10}
+            >
+              <div className="h-full bg-[var(--win-rule-peak)]" style={{ width: `${days * 10}%` }} />
+            </div>
+            <p className="mt-1 text-[0.7em] opacity-75">{days} / 10 days trained in this phase</p>
+          </>
+        )}
+      </SystemWindow>
+
+      <WeighInWindow uid={uid} hunter={hunter} />
+    </main>
+  );
+}
+
+function WeighInWindow({ uid, hunter }: { uid: string; hunter: Hunter }) {
+  const queryClient = useQueryClient();
+  const history = useWeighIns(uid);
+  const [value, setValue] = useState("");
+  const save = useMutation({
+    mutationFn: (weightKg: number) => logWeighIn({ weightKg }),
+    onSuccess: () => {
+      setValue("");
+      void queryClient.invalidateQueries({ queryKey: ["weighIns", uid] });
+    },
+  });
+  const submit = () => {
+    const kg = Number(value);
+    if (kg >= 25 && kg <= 300) save.mutate(kg);
+  };
+
+  // The awakening weight is the first point until a weigh-in exists.
+  const points = history.data?.length
+    ? history.data
+    : [{ date: hunter.awakeningStartedOn, weightKg: hunter.profile.weightKg, bmi: hunter.profile.bmi, bmiBand: hunter.profile.bmiBand }];
+
+  return (
+    <SystemWindow title="Status update" icon="none">
+      <p className="text-[0.85em]">
+        Weight {hunter.profile.weightKg} kg · BMI {hunter.profile.bmi} ({BMI_LABEL[hunter.profile.bmiBand]})
+      </p>
+      {weighInDue(hunter) && <p className="mt-2 text-[0.8em] text-sys-gold">[Re-weigh due: it has been two weeks.]</p>}
+      <div className="mt-4 flex items-end justify-center gap-2">
+        <label className="text-[0.7em] tracking-wider uppercase">
+          Today&apos;s weight (kg)
+          <input
+            inputMode="decimal"
+            value={value}
+            onChange={(e) => setValue(e.target.value.replace(/[^0-9.]/g, ""))}
+            className="mt-1 block min-h-11 w-28 border border-white/60 bg-transparent px-2 text-base"
+          />
+        </label>
+        <SystemButton primary onClick={() => !save.isPending && submit()}>
+          {save.isPending ? "Saving…" : "Weigh in"}
+        </SystemButton>
+      </div>
+      {save.data && <WeighInChange result={save.data} />}
+      {save.isError && (
+        <p role="alert" className="mt-3 text-[0.8em] text-penalty normal-case">
+          {save.error instanceof Error ? save.error.message : "Could not save the weigh-in."}
+        </p>
+      )}
+      <Rule className="my-4" />
+      <p className="mb-2 text-[0.8em] text-sys-green">Weight (kg)</p>
+      <WeightHistory weighIns={points} />
+    </SystemWindow>
+  );
+}
+
+function WeighInChange({ result }: { result: WeighInResult }) {
+  const diff = Math.round((result.weightKg - result.previous.weightKg) * 10) / 10;
+  return (
+    <p className="mt-3 text-[0.85em]" role="status">
+      [Status updated: {diff === 0 ? "no change" : `${diff > 0 ? "+" : ""}${diff} kg`}. BMI {result.bmi} (
+      {BMI_LABEL[result.bmiBand]}).]
+    </p>
+  );
+}

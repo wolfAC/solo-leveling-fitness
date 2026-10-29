@@ -11,3 +11,6 @@ export const hunterRef = (db: Firestore, uid: string) => db.collection("hunters"
 
 export const questRef = (db: Firestore, uid: string, date: string) =>
   hunterRef(db, uid).collection("dailyQuests").doc(date);
+
+export const weighInRef = (db: Firestore, uid: string, date: string) =>
+  hunterRef(db, uid).collection("weighIns").doc(date);

@@ -156,6 +156,19 @@ body {
   }
 }
 
+/* Avatar aura flames drifting upward (components/hunter/Avatar.tsx). */
+@keyframes aura-rise {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.85;
+  }
+  50% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .penalty-zone .penalty-glitch {
     animation: none;
