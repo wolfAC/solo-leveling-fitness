@@ -60,6 +60,9 @@ export interface Hunter {
   emergency?: { exercise: ChallengeExercise; reps: number; startsAt: number; expiresAt: number; status: "open" | "done" } | null;
   activeRaids?: number;
   recentPain?: { date: string; chips: string[] }[];
+  country?: string | null;
+  ranked?: { xp: number; day: { date: string; xp: number }; week: { id: string; xp: number } };
+  shadowPower?: number;
   overachieve?: { log: number[]; sinceBlessed: number; streak: number; lastDate: string | null };
 }
 
@@ -329,4 +332,23 @@ export function trainedAreas(tasks: QuestTask[]): Set<string> {
     if (ex?.equipment.includes("pull-up-bar")) areas.add("grip");
   }
   return areas;
+}
+
+/** The device's region ("en-IN" → "IN"), as a default for the country board. */
+export function localeCountry(): string | undefined {
+  try {
+    const region = new Intl.Locale(navigator.language).maximize().region;
+    return region && /^[A-Z]{2}$/.test(region) ? region : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** "India" for "IN", in the device's language. */
+export function countryName(code: string): string {
+  try {
+    return new Intl.DisplayNames([navigator.language], { type: "region" }).of(code) ?? code;
+  } catch {
+    return code;
+  }
 }

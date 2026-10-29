@@ -1,10 +1,11 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { collection, doc, getDocs, limit, onSnapshot, orderBy, query, where } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, where } from "firebase/firestore";
 import { useEffect } from "react";
 
 import { firebase } from "@/lib/firebase";
+import type { BoardEntry } from "@/lib/api";
 import type { Hunter, Quest, Raid, Shadow, WeighIn } from "@/lib/game";
 
 /**
@@ -98,4 +99,27 @@ export function useRaids(uid: string | null) {
     ["raids", uid],
     uid ? () => query(collection(firebase().db, `hunters/${uid}/raids`), where("status", "==", "active")) : null,
   );
+}
+
+export interface Board {
+  board: string;
+  weekId: string;
+  entries: BoardEntry[];
+  updatedAt: number;
+}
+
+/**
+ * One saved leaderboard (docs/PLAN.md → Decision 5): a single document read,
+ * refreshed on the server every 10 minutes, so it is cached for 5.
+ */
+export function useBoard(id: string | null) {
+  return useQuery<Board | null>({
+    queryKey: ["board", id],
+    enabled: id !== null,
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const snap = await getDoc(doc(firebase().db, "leaderboard", id!));
+      return snap.exists() ? (snap.data() as Board) : null;
+    },
+  });
 }

@@ -69,7 +69,7 @@ The app is built one phase at a time. **Each phase ends with something that runs
 | 4 | Verified activity | **Built** (2026-10-29); on-phone checks wait on phase 3's deploy |
 | 5 | Training depth | **Done** (2026-10-29) |
 | 6 | Shadows and rewards | **Done** (2026-10-29) |
-| 7 | Hunter rankings | — |
+| 7 | Hunter rankings | **Done** (2026-10-29) |
 | 8 | Nearby hunters and parties | — |
 | 9 | Launch | — |
 
@@ -243,6 +243,17 @@ The app is built one phase at a time. **Each phase ends with something that runs
   - The ranking tests pass.
   - A `flagged` hunter and `manual` XP never appear on the boards.
   - A board view costs 1 read.
+- **Result (2026-10-29):**
+  - **Power counts only verified effort:** `power = floor(rankedXp / 10) + shadow army power`. Ranked XP comes only from camera-, sensor- or GPS-verified tasks, challenges and the fully verified quest bonus, at base rates (no Awakening ×3), capped at 600 a day. Stats and level are shown but don't rank, because stat points also come from manual XP.
+  - **Design change, no `syncRanking` trigger:** a trigger on every hunter write would add a function call per write. Instead the public `rankings/{uid}` copy is written in the same transactions that change it (quest progress, challenges, Arise, shadow upgrades, country, awakening).
+  - **Boards:** `refreshLeaderboards` (every 10 minutes) saves `leaderboard/global`, `leaderboard/weekly` and `leaderboard/country_{cc}` as one document each, with ↑/↓ against last week's frozen positions. The `/rankings` page reads exactly one document per tab. Country boards come from the codes in `meta/countries`; each costs up to 100 reads per refresh (about 14k reads, under 1¢, a day per country).
+  - **`getMyRank`:** `count()` queries against the public copy, cached for an hour on the hunter document; it also returns the previous position for the "Your ranking has risen" popup.
+  - **`weeklyRankingClose`** (Monday 00:00 UTC): freezes positions in `rankingSnapshots/{week}`, gives "National Level Hunter" to the weekly top 10 (with XP that week) and "Top Hunter of {CC}" to each country's #1. Weekly XP is kept per ISO week, so it restarts by itself.
+  - **Anti-cheat:** `flagged` hunters (from suspicious loads) are written with `flagged: true` and every board and count query filters them out; their position shows as "Under review". The daily cap bounds what any one day can add.
+  - **Country:** taken from the device locale at awakening (optional), and changeable on the Hunter page (`setCountry`).
+  - **Indexes:** `firestore.indexes.json` has (flagged, power), (flagged, country, power) and (flagged, weekId, weeklyXp).
+  - **Screens:** `/rankings` with Global, country and This week tabs; a podium for the top 3 (rank colours, purple glow for National Level); rows with ▲/▼/NEW; your position pinned at the bottom; tap for a public profile. An emulator-only "Dev: refresh boards" stands in for the schedule.
+  - **Checks:** unit tests (ISO weeks across the year boundary, the daily cap, power, movement). Emulator tests: manual work never ranks, the cap, boards saved best-first without flagged hunters, country moves, count positions with the 1-hour cache and the risen position, the weekly close with titles and ↑/↓. Rules tests: clients read only `leaderboard/*`, never `rankings` or snapshots, and can't write either. The browser playthrough had no errors.
 
 ### Phase 8: Nearby hunters and parties
 **Goal:** find hunters nearby and train together, safely.

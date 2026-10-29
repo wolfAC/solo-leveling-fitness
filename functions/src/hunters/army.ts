@@ -14,6 +14,7 @@ import {
 } from "../program/challenges.js";
 import { secureRng, type Rng } from "../program/loot.js";
 import type { HunterDoc, RaidDoc, ShadowDoc } from "./model.js";
+import { writeRanking } from "./ranking.js";
 import { walletOf } from "./rewards.js";
 
 /**
@@ -51,7 +52,9 @@ export async function upgradeShadow(db: Firestore, uid: string, data: unknown): 
     const level = shadow.level + 1;
     const power = shadowPower(shadow.grade, level);
     tx.update(sRef, { level, power });
-    tx.update(hunterRef(db, uid), { wallet: { ...wallet, essence: wallet.essence - cost } });
+    const update = { wallet: { ...wallet, essence: wallet.essence - cost }, shadowPower: (h.shadowPower ?? 0) + power - shadow.power };
+    tx.update(hunterRef(db, uid), update);
+    writeRanking(tx, db, uid, { ...h, ...update }, Date.now());
     return { level, power };
   });
 }

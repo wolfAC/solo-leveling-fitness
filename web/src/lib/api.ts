@@ -34,6 +34,11 @@ export interface AwakeningInput {
   ownedEquipment: string[];
 }
 
+export interface AwakeningInputWithCountry extends AwakeningInput {
+  /** ISO 3166 alpha-2 from the device locale, for the country board. */
+  country?: string;
+}
+
 export interface AwakeningResult {
   bmi: number;
   bmiBand: BmiBand;
@@ -133,7 +138,7 @@ export interface TrialResult {
   hidden: ClearedHidden[];
 }
 
-export const completeAwakening = call<AwakeningInput, AwakeningResult>("completeAwakening");
+export const completeAwakening = call<AwakeningInputWithCountry, AwakeningResult>("completeAwakening");
 
 export const submitCardio = call<TrackInput & { date: string; taskId: string }, CardioResult>("submitCardio");
 
@@ -163,6 +168,34 @@ export const arise = call<{ bossId: string }, AriseResult>("arise");
 export const upgradeShadow = call<{ shadowId: string }, { level: number; power: number }>("upgradeShadow");
 export const startRaid = call<{ dungeonId: string; shadowIds: string[] }, { raidId: string; endsAt: number }>("startRaid");
 export const claimRaid = call<{ raidId: string }, { gold: number; essence: number }>("claimRaid");
+
+export interface BoardEntry {
+  uid: string;
+  displayName: string;
+  title: string | null;
+  rank: Rank;
+  level: number;
+  power: number;
+  weeklyXp: number;
+  shadowCount: number;
+  country: string | null;
+  stats: Record<StatName, number>;
+  /** Places moved since last week: positive is up, null is new. */
+  change: number | null;
+}
+
+export interface MyRank {
+  global: number | null;
+  country: number | null;
+  weekly: number | null;
+  previous: number | null;
+  flagged: boolean;
+  at: number;
+}
+
+export const getMyRank = call<Record<string, never>, MyRank>("getMyRank");
+export const setCountry = call<{ country: string }, { country: string }>("setCountry");
+export const devRefreshBoards = call<Record<string, never>, { boards: string[] }>("devRefreshBoards");
 
 export const allocateStats = call<{ stat: StatName; points: number }, Record<StatName, number>>("allocateStats");
 

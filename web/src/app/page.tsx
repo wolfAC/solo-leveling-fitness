@@ -191,6 +191,7 @@ function Dashboard({ uid, hunter }: { uid: string; hunter: Hunter }) {
       <nav className="mx-auto flex w-full max-w-[30rem] flex-wrap justify-center gap-3">
         {[
           ["/hunter/", "Hunter"],
+          ["/rankings/", "Rankings"],
           ["/army/", "Army"],
           ["/quests/", "Quests"],
           ["/castle/", "Castle"],

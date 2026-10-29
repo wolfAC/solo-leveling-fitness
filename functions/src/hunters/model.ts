@@ -8,7 +8,9 @@ import type { FirstTimeKey, Verification } from "../program/rewards.js";
 import type { ChallengeExercise, EmergencyQuest, Grade } from "../program/challenges.js";
 import type { HiddenCounters } from "../program/hidden.js";
 import type { BoxType } from "../program/loot.js";
+import type { RankState } from "../program/ranking.js";
 import type { LoadState, TrainingTask } from "../program/training.js";
+import type { MyRank } from "./ranking.js";
 
 export type StatName = "strength" | "agility" | "sense" | "vitality" | "intelligence";
 export const STAT_NAMES: StatName[] = ["strength", "agility", "sense", "vitality", "intelligence"];
@@ -104,6 +106,16 @@ export interface HunterDoc {
   challenge?: ChallengeState | null;
   emergency?: (EmergencyQuest & { status: "open" | "done" }) | null;
   activeRaids?: number;
+
+  // --- Rankings (docs/PLAN.md → §6) ---
+  /** ISO 3166 alpha-2, for the country board. */
+  country?: string | null;
+  /** Verified-only XP that ranks: lifetime, today (for the cap) and this week. */
+  ranked?: RankState;
+  /** Total power of the shadow army. */
+  shadowPower?: number;
+  /** Last getMyRank result, cached for an hour. */
+  myRank?: MyRank | null;
 }
 
 export type ChallengeKind = "boss" | "castle" | "emergency";

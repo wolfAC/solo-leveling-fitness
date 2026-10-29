@@ -8,8 +8,8 @@ import { Avatar, AVATAR_STAGE_NAMES, avatarStage } from "@/components/hunter/Ava
 import { HunterGate } from "@/components/hunter/HunterGate";
 import { WeightHistory } from "@/components/hunter/WeightHistory";
 import { Hl, Rule, SystemButton, SystemWindow } from "@/components/system/SystemWindow";
-import { logWeighIn, type WeighInResult } from "@/lib/api";
-import { BMI_LABEL, CARDIO_PHASE_NAMES, TRIALS, weighInDue, type Hunter } from "@/lib/game";
+import { logWeighIn, setCountry, type WeighInResult } from "@/lib/api";
+import { BMI_LABEL, CARDIO_PHASE_NAMES, countryName, TRIALS, weighInDue, type Hunter } from "@/lib/game";
 import { useWeighIns } from "@/lib/hunter";
 
 export default function HunterPage() {
@@ -74,6 +74,7 @@ function Program({ uid, hunter }: { uid: string; hunter: Hunter }) {
       </SystemWindow>
 
       <WeighInWindow uid={uid} hunter={hunter} />
+      <CountryWindow hunter={hunter} />
     </main>
   );
 }
@@ -139,5 +140,46 @@ function WeighInChange({ result }: { result: WeighInResult }) {
       [Status updated: {diff === 0 ? "no change" : `${diff > 0 ? "+" : ""}${diff} kg`}. BMI {result.bmi} (
       {BMI_LABEL[result.bmiBand]}).]
     </p>
+  );
+}
+
+/** The country board the hunter appears on (docs/PLAN.md → §6). */
+function CountryWindow({ hunter }: { hunter: Hunter }) {
+  const queryClient = useQueryClient();
+  const [value, setValue] = useState(hunter.country ?? "");
+  const save = useMutation({
+    mutationFn: (country: string) => setCountry({ country }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["myRank"] }),
+  });
+  const code = value.toUpperCase();
+  const valid = /^[A-Z]{2}$/.test(code);
+
+  return (
+    <SystemWindow title="Hunter Association" icon="none">
+      <p className="text-[0.85em]">
+        Registered country: {hunter.country ? `${countryName(hunter.country)} (${hunter.country})` : "none"}
+      </p>
+      <div className="mt-4 flex items-end justify-center gap-2">
+        <label className="text-[0.7em] tracking-wider uppercase">
+          Country code
+          <input
+            value={value}
+            maxLength={2}
+            autoCapitalize="characters"
+            onChange={(e) => setValue(e.target.value.replace(/[^a-zA-Z]/g, ""))}
+            className="mt-1 block min-h-11 w-20 border border-white/60 bg-transparent px-2 text-base uppercase"
+          />
+        </label>
+        <SystemButton primary onClick={() => valid && code !== hunter.country && !save.isPending && save.mutate(code)}>
+          {save.isPending ? "Saving…" : "Register"}
+        </SystemButton>
+      </div>
+      <p className="mt-2 text-[0.75em] opacity-75">{valid ? countryName(code) : "Two letters, e.g. IN, JP, KR, US."}</p>
+      {save.isError && (
+        <p role="alert" className="mt-2 text-[0.8em] text-penalty normal-case">
+          {save.error instanceof Error ? save.error.message : "Could not save the country."}
+        </p>
+      )}
+    </SystemWindow>
   );
 }

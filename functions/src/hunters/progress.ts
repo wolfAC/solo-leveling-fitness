@@ -9,10 +9,12 @@ import { addXp, rankForLevel, xpToNext, type Rank } from "../program/leveling.js
 import { checkRepTiming } from "../program/reps.js";
 import { FIRST_TIME_BONUS, questCompleteXp, taskXp, type FirstTimeKey, type Verification } from "../program/rewards.js";
 import { noteEarly } from "../program/hidden.js";
+import { addRankedXp, emptyRankState } from "../program/ranking.js";
 import { bonusObjectiveOpen, isOverachieved, overachieveBlock, overachievementBox, type BoxType } from "../program/loot.js";
 import { checkLoad, exerciseById, newlyUnlocked, nextLoad, type Rarity } from "../program/training.js";
 import type { HunterDoc, QuestDoc, RunRecord } from "./model.js";
 import { assertNoPenalty } from "./penalty.js";
+import { writeRanking } from "./ranking.js";
 import { boxesOf, countersOf, settleHidden, type ClearedHidden } from "./rewards.js";
 
 interface ProgressInput {
@@ -171,9 +173,12 @@ export async function applyProgress(db: Firestore, uid: string, report: Progress
 
     const loads = { ...(hunter.loads ?? {}) };
     let nextKg: number | null = null;
+    // Ranked XP (§6): verified work only, at base rates (no Awakening multiplier).
+    let rankedGain = 0;
     if (taskCompleted) {
       task.completedAt = now;
       xpGained += taskXp(task.kind, task.verification, awakening);
+      if (task.verification !== "manual") rankedGain += taskXp(task.kind, task.verification, false);
       if (task.kind === "cardio" && task.done >= 1) award("first1km");
       if (task.load && task.exerciseId) {
         // A session succeeds when every set was at the target load or more.
@@ -201,6 +206,7 @@ export async function applyProgress(db: Firestore, uid: string, report: Progress
       // The completion bonus is full only when every task was verified.
       const allVerified = quest.tasks.every((t) => t.verification !== "manual");
       xpGained += questCompleteXp(allVerified ? "sensor" : "manual", awakening);
+      if (allVerified) rankedGain += questCompleteXp("sensor", false);
       streak += 1;
       trainedDaysInPhase += 1;
       missedStreak = 0;
@@ -252,8 +258,12 @@ export async function applyProgress(db: Firestore, uid: string, report: Progress
       update,
     );
 
+    if (rankedGain > 0 || !hunter.ranked) {
+      update.ranked = addRankedXp(hunter.ranked ?? emptyRankState(), rankedGain, report.date, now).state;
+    }
+
     tx.set(qRef, quest);
-    tx.update(hRef, {
+    const fields: Record<string, unknown> = {
       ...update,
       ...(questCompleted && !wasCompleted
         ? { lastCompletedDate: report.date, bestStreak: Math.max(hunter.bestStreak ?? 0, streak) }
@@ -271,7 +281,12 @@ export async function applyProgress(db: Firestore, uid: string, report: Progress
       loadFlags,
       flagged: (hunter.flagged ?? false) || loadFlags >= FLAG_AFTER,
       unlockedEquipment,
-    });
+    };
+    tx.update(hRef, fields);
+    // The public ranking copy changes with power, level, rank, titles or a flag.
+    if (rankedGain > 0 || leveled.levelsGained > 0 || hidden.length > 0 || fields.flagged !== (hunter.flagged ?? false) || !hunter.ranked) {
+      writeRanking(tx, db, uid, { ...hunter, ...fields } as HunterDoc, now);
+    }
 
     return {
       xpGained,

@@ -19,6 +19,9 @@ describe("firestore.rules (emulator)", function () {
       await setDoc(doc(db, "hunters/alice"), { level: 1, xp: 0 });
       await setDoc(doc(db, "hunters/alice/dailyQuests/2026-11-02"), { status: "active" });
       await setDoc(doc(db, "dev/clock"), { offsetMs: 0 });
+      await setDoc(doc(db, "leaderboard/global"), { entries: [] });
+      await setDoc(doc(db, "rankings/alice"), { power: 1 });
+      await setDoc(doc(db, "rankingSnapshots/2026-W44"), { global: {} });
     });
   });
 
@@ -46,5 +49,15 @@ describe("firestore.rules (emulator)", function () {
     const db = env.authenticatedContext("alice").firestore();
     await assertFails(getDoc(doc(db, "dev/clock")));
     await assertFails(setDoc(doc(db, "dev/clock"), { offsetMs: 1 }));
+  });
+
+  it("serves the saved boards to signed-in hunters and nothing else of the rankings", async () => {
+    const db = env.authenticatedContext("alice").firestore();
+    await assertSucceeds(getDoc(doc(db, "leaderboard/global")));
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), "leaderboard/global")));
+    await assertFails(getDoc(doc(db, "rankings/alice")));
+    await assertFails(getDoc(doc(db, "rankingSnapshots/2026-W44")));
+    await assertFails(setDoc(doc(db, "leaderboard/global"), { entries: [] }));
+    await assertFails(setDoc(doc(db, "rankings/alice"), { power: 999_999 }));
   });
 });

@@ -7,7 +7,7 @@ import { useState, type ReactNode } from "react";
 import { HunterGate } from "@/components/hunter/HunterGate";
 import { Hl, SystemButton, SystemWindow } from "@/components/system/SystemWindow";
 import { completeAwakening, type AwakeningInput, type AwakeningResult } from "@/lib/api";
-import { BMI_LABEL, CARDIO_PHASE_NAMES, EQUIPMENT, bmi, bmiBand, type Activity } from "@/lib/game";
+import { BMI_LABEL, CARDIO_PHASE_NAMES, EQUIPMENT, bmi, bmiBand, localeCountry, type Activity } from "@/lib/game";
 
 type Step = "body" | "safety" | "status" | "baseline" | "equipment";
 
@@ -76,7 +76,8 @@ function Awakening({
   const submit = useMutation({
     mutationFn: () => {
       onSubmitting(true);
-      return completeAwakening(form);
+      const country = localeCountry();
+      return completeAwakening(country ? { ...form, country } : form);
     },
     onSuccess: onAwakened,
     onError: () => onSubmitting(false),

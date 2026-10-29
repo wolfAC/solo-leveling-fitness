@@ -15,9 +15,11 @@ import {
   type Grade,
 } from "../program/challenges.js";
 import { secureRng, type BoxType, type Rng } from "../program/loot.js";
+import { addRankedXp, emptyRankState } from "../program/ranking.js";
 import { checkRepTiming } from "../program/reps.js";
 import type { ChallengeKind, ChallengeState, HunterDoc, ShadowDoc } from "./model.js";
 import { assertNoPenalty } from "./penalty.js";
+import { writeRanking } from "./ranking.js";
 import { boxesOf, countersOf, grantXp, itemsOf, settleHidden, walletOf, type ClearedHidden } from "./rewards.js";
 
 /**
@@ -163,6 +165,7 @@ export async function submitChallenge(db: Firestore, uid: string, data: unknown,
         };
         tx.set(ref, doc);
         counters.shadows += 1;
+        update.shadowPower = (h.shadowPower ?? 0) + doc.power;
         shadow = { id: ref.id, name: doc.name, grade: doc.grade };
       }
     }
@@ -188,8 +191,11 @@ export async function submitChallenge(db: Firestore, uid: string, data: unknown,
       const wallet = walletOf(h);
       update.wallet = { ...wallet, gold: wallet.gold + gold };
     }
+    // Challenge sets are camera- or sensor-verified, so their XP ranks (§6).
+    if (xp > 0) update.ranked = addRankedXp(h.ranked ?? emptyRankState(), xp, h.currentQuestDate, now).state;
     const hidden = settleHidden(h, counters, {}, now, update);
     tx.update(hRef, update);
+    if (cleared) writeRanking(tx, db, uid, { ...h, ...update } as HunterDoc, now);
 
     return { kind: c.kind, cleared, reason, counted: timing.counted, reps: c.reps, xpGained: xp, levelsGained, gold, box, shadow, hidden };
   });
@@ -252,10 +258,12 @@ export async function arise(db: Firestore, uid: string, data: unknown, now: numb
       };
       tx.set(ref, doc);
       counters.shadows += 1;
+      update.shadowPower = (h.shadowPower ?? 0) + doc.power;
       shadow = { id: ref.id, name: doc.name, grade: doc.grade };
     }
     const hidden = settleHidden(h, counters, {}, now, update);
     tx.update(hRef, update);
+    if (success) writeRanking(tx, db, uid, { ...h, ...update } as HunterDoc, now);
     return { success, attemptsLeft, shadow, hidden };
   });
 }

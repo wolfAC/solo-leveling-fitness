@@ -1,4 +1,4 @@
-import type { Firestore } from "firebase-admin/firestore";
+import { FieldValue, type Firestore } from "firebase-admin/firestore";
 import { HttpsError } from "firebase-functions/v2/https";
 import type { Schema } from "jsonschema";
 
@@ -8,9 +8,11 @@ import { validate } from "../lib/validate.js";
 import { bmi, bmiBand } from "../program/bmi.js";
 import { rankForLevel, xpToNext } from "../program/leveling.js";
 import { startingProgram, type Activity } from "../program/progression.js";
+import { emptyRankState } from "../program/ranking.js";
 import { OWNABLE_EQUIPMENT_IDS, unlockedEquipment } from "../program/training.js";
 import type { HunterDoc, QuestDoc } from "./model.js";
 import { buildQuest } from "./quests.js";
+import { writeRanking } from "./ranking.js";
 
 export interface AwakeningInput {
   displayName: string;
@@ -24,6 +26,8 @@ export interface AwakeningInput {
   safety: { heart: boolean; chestPain: boolean; dizziness: boolean; jointInjury: boolean; pregnant: boolean };
   baseline: { pushups: number | null; walked1k: boolean | null };
   ownedEquipment: string[];
+  /** ISO 3166 alpha-2 from the device's locale; optional. */
+  country?: string;
 }
 
 const EQUIPMENT_IDS = OWNABLE_EQUIPMENT_IDS;
@@ -62,6 +66,7 @@ const schema: Schema = {
       },
     },
     ownedEquipment: { type: "array", maxItems: EQUIPMENT_IDS.length, uniqueItems: true, items: { enum: EQUIPMENT_IDS } },
+    country: { type: "string", pattern: "^[A-Z]{2}$" },
   },
 };
 
@@ -142,6 +147,9 @@ export async function completeAwakening(db: Firestore, uid: string, data: unknow
     loadFlags: 0,
     flagged: false,
     lastWeighInDate: today,
+    country: input.country ?? null,
+    ranked: emptyRankState(),
+    shadowPower: 0,
   };
   const quest: QuestDoc = buildQuest(hunter, today, now);
 
@@ -152,6 +160,8 @@ export async function completeAwakening(db: Firestore, uid: string, data: unknow
     tx.set(questRef(db, uid, today), quest);
     // The starting weight is the first point of the BMI history.
     tx.set(weighInRef(db, uid, today), { date: today, weightKg: input.weightKg, bmi: value, bmiBand: band, at: now });
+    writeRanking(tx, db, uid, hunter, now);
+    if (input.country) tx.set(db.collection("meta").doc("countries"), { codes: FieldValue.arrayUnion(input.country) }, { merge: true });
   });
 
   return { bmi: value, bmiBand: band, lowImpact, phase: program.phase };

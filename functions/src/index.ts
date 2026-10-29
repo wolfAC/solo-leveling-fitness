@@ -10,6 +10,7 @@ import { arise as extract, startChallenge as challenge, submitChallenge as finis
 import { submitFeedback as checkStatus, trackGearClick as logGearClick } from "./hunters/feedback.js";
 import { enterPenaltyZone as enterZone, expirePenalties, submitPenaltyProgress as logPenalty } from "./hunters/penalty.js";
 import { submitQuestProgress as logProgress } from "./hunters/progress.js";
+import { closeWeek, getMyRank as myRank, refreshLeaderboard, setCountry as chooseCountry } from "./hunters/ranking.js";
 import { resetHunter, runDailyReset } from "./hunters/reset.js";
 import { allocateStats as allocate } from "./hunters/stats.js";
 import { submitTrial as attemptTrial } from "./hunters/trial.js";
@@ -92,6 +93,28 @@ export const claimRaid = signedInCall("claimRaid", async (uid, request) => {
   return claim(db, uid, request.data, await serverNow(db));
 });
 
+// --- Rankings (docs/PLAN.md → §6) ---
+
+export const getMyRank = signedInCall("getMyRank", async (uid) => {
+  const db = adminDb();
+  return myRank(db, uid, await serverNow(db));
+});
+
+export const setCountry = signedInCall("setCountry", async (uid, request) => {
+  const db = adminDb();
+  return chooseCountry(db, uid, request.data, await serverNow(db));
+});
+
+/** Every 10 minutes: one saved document per board, so each view costs 1 read. */
+export const refreshLeaderboards = onSchedule({ schedule: "every 10 minutes", maxInstances: 1 }, async () => {
+  await refreshLeaderboard(adminDb(), Date.now());
+});
+
+/** Monday 00:00 UTC: freeze last week's positions and give the weekly titles. */
+export const weeklyRankingClose = onSchedule({ schedule: "0 0 * * 1", timeZone: "Etc/UTC", maxInstances: 1 }, async () => {
+  await closeWeek(adminDb(), Date.now());
+});
+
 export const allocateStats = signedInCall("allocateStats", async (uid, request) => allocate(adminDb(), uid, request.data));
 
 export const enterPenaltyZone = signedInCall("enterPenaltyZone", async (uid) => {
@@ -121,6 +144,13 @@ export const dailyReset = onSchedule({ schedule: "every 60 minutes", timeoutSeco
   const now = Date.now();
   await expirePenalties(db, now);
   await runDailyReset(db, now);
+});
+
+/** Emulator only: schedules don't run there, so boards are refreshed on request. */
+export const devRefreshBoards = signedInCall("devRefreshBoards", async () => {
+  if (!isEmulator) throw new HttpsError("permission-denied", "Only available in the emulator.");
+  const db = adminDb();
+  return { boards: await refreshLeaderboard(db, await serverNow(db)) };
 });
 
 /**
