@@ -1,0 +1,105 @@
+"use client";
+
+import { useMutation } from "@tanstack/react-query";
+import type { User } from "firebase/auth";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+import { HunterGate } from "@/components/hunter/HunterGate";
+import { Bar } from "@/components/system/parts";
+import { Hl, SystemButton, SystemWindow } from "@/components/system/SystemWindow";
+import { deleteAccount } from "@/lib/api";
+import { signOutHunter } from "@/lib/auth";
+import type { Hunter } from "@/lib/game";
+
+export default function SettingsPage() {
+  return <HunterGate need="hunter">{({ user, hunter }) => <Settings user={user} hunter={hunter!} />}</HunterGate>;
+}
+
+const PROVIDER_NAME: Record<string, string> = { "google.com": "Google", "apple.com": "Apple" };
+
+/** Account, legal pages and account deletion (App Store 5.1.1(v), Play's deletion policy). */
+function Settings({ user, hunter }: { user: User; hunter: Hunter }) {
+  const router = useRouter();
+  const provider = PROVIDER_NAME[user.providerData[0]?.providerId ?? ""] ?? "your account";
+  const signOut = async () => {
+    await signOutHunter();
+    router.replace("/");
+  };
+
+  return (
+    <main className="flex flex-1 flex-col gap-6 px-4 py-6">
+      <SystemWindow title="Settings" icon="none">
+        <div className="space-y-2 text-left">
+          <Bar label={hunter.displayName} sub={`Signed in with ${provider}${user.email ? ` · ${user.email}` : ""}`} />
+          <Bar label="Privacy policy" value="›" onClick={() => router.push("/privacy/")} />
+          <Bar label="Terms of use" value="›" onClick={() => router.push("/terms/")} />
+        </div>
+        <div className="mt-6 flex justify-center">
+          <SystemButton onClick={signOut}>Sign out</SystemButton>
+        </div>
+      </SystemWindow>
+
+      <DeleteAccount onDeleted={signOut} />
+    </main>
+  );
+}
+
+function DeleteAccount({ onDeleted }: { onDeleted: () => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState("");
+  // Signing out inside the mutation: deleting the hunter document unmounts
+  // this screen before the call returns, so an onSuccess here might not run.
+  const remove = useMutation({
+    mutationFn: async () => {
+      await deleteAccount({ confirm: "DELETE" });
+      await onDeleted();
+    },
+  });
+  const ready = typed.trim() === "DELETE" && !remove.isPending;
+
+  return (
+    <SystemWindow title="Delete account">
+      {!open ? (
+        <>
+          <p className="text-[0.9em]">[Permanently delete your hunter and all of your data.]</p>
+          <div className="mt-5 flex justify-center">
+            <SystemButton onClick={() => setOpen(true)}>Delete account</SystemButton>
+          </div>
+        </>
+      ) : (
+        <div className="text-left">
+          <p>
+            [<Hl tone="red">Warning</Hl>: this cannot be undone.]
+          </p>
+          <p className="mt-3 text-[0.85em] normal-case opacity-90">
+            Your level, stats, shadows, rewards, workouts, runs, weigh-ins, health answers, leaderboard entries,
+            party membership and the messages you sent will be deleted straight away, and you will be signed out.
+          </p>
+          <label className="mt-5 block text-[0.75em] tracking-wider">
+            Type DELETE to confirm
+            <input
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              autoCapitalize="characters"
+              autoComplete="off"
+              spellCheck={false}
+              className="sys-input mt-1.5 block min-h-11 w-full px-3 text-base"
+            />
+          </label>
+          {remove.isError && (
+            <p role="alert" className="mt-3 text-[0.8em] text-penalty normal-case">
+              {remove.error instanceof Error ? remove.error.message : "Could not delete the account. Try again."}
+            </p>
+          )}
+          <div className="mt-5 flex justify-center gap-3">
+            <SystemButton onClick={() => setOpen(false)}>Cancel</SystemButton>
+            <SystemButton primary disabled={!ready} onClick={() => ready && remove.mutate()}>
+              {remove.isPending ? "Deleting…" : "Delete forever"}
+            </SystemButton>
+          </div>
+        </div>
+      )}
+    </SystemWindow>
+  );
+}

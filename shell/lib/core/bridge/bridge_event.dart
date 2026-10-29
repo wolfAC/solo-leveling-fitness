@@ -203,6 +203,12 @@ class BridgeEventType {
   static const authGoogleRequest = 'AUTH_GOOGLE_REQUEST';
   static const authGoogleResult = 'AUTH_GOOGLE_RESULT';
 
+  /// Web→native `{requestId, nonce}` → `AUTH_APPLE_RESULT {requestId, idToken}`.
+  /// iOS only: Sign in with Apple, offered next to Google (App Store
+  /// guideline 4.8). `nonce` is the SHA-256 of the web's raw nonce.
+  static const authAppleRequest = 'AUTH_APPLE_REQUEST';
+  static const authAppleResult = 'AUTH_APPLE_RESULT';
+
   /// Web→native, no reply: drop the native Google session.
   static const authSignOut = 'AUTH_SIGN_OUT';
 
@@ -258,6 +264,8 @@ class BridgeEventType {
     appLifecycleChanged,
     authGoogleRequest,
     authGoogleResult,
+    authAppleRequest,
+    authAppleResult,
     authSignOut,
     appCheckTokenRequest,
     appCheckTokenResult,

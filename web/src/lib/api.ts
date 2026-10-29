@@ -263,3 +263,6 @@ export const trackGearClick = call<{ gearId: string; source: "status-check" | "g
 
 /** Emulator only: moves the server clock forward a day and runs the reset. */
 export const devAdvanceDay = call<Record<string, never>, { now: number }>("devAdvanceDay");
+
+/** Deletes the account and all its data (Settings). `confirm` must be "DELETE". */
+export const deleteAccount = call<{ confirm: "DELETE" }, { deleted: true }>("deleteAccount");

@@ -1,13 +1,14 @@
 "use client";
 
 import type { User } from "firebase/auth";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { BottomNav } from "@/components/hunter/BottomNav";
 import { Hl, SystemButton, eraForRank } from "@/components/system/SystemWindow";
 import { QuestNoticeWindow } from "@/components/system/windows";
-import { devSignIn, signInWithGoogle, useAuthUser, usingEmulators } from "@/lib/auth";
+import { appleSignInAvailable, devSignIn, signInWithApple, signInWithGoogle, useAuthUser, usingEmulators } from "@/lib/auth";
 import type { Hunter } from "@/lib/game";
 import { useHunter } from "@/lib/hunter";
 
@@ -62,14 +63,18 @@ function Splash() {
   );
 }
 
+const noSubscribe = () => () => {};
+
 function SignInNotice() {
   const [error, setError] = useState<string | null>(null);
   const [declined, setDeclined] = useState(false);
+  // False in the static build, which has no user agent to check.
+  const apple = useSyncExternalStore(noSubscribe, appleSignInAvailable, () => false);
 
-  const accept = async () => {
+  const signIn = (how: () => Promise<void>) => async () => {
     setError(null);
     try {
-      await signInWithGoogle();
+      await how();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Sign-in failed.");
     }
@@ -77,13 +82,25 @@ function SignInNotice() {
 
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-6 px-4 py-16">
-      <QuestNoticeWindow onAccept={accept} onDecline={() => setDeclined(true)}>
+      <QuestNoticeWindow onAccept={signIn(signInWithGoogle)} onDecline={() => setDeclined(true)}>
         <p>
           [You have acquired the qualifications to be a <Hl tone="green">&quot;Player&quot;</Hl>. Will you
           accept?]
         </p>
         <p className="mt-3 text-[0.8em] opacity-80">Accept signs you in with Google.</p>
       </QuestNoticeWindow>
+      {apple && <SystemButton onClick={signIn(signInWithApple)}>Continue with Apple</SystemButton>}
+      <p className="max-w-sm text-center text-[0.7rem] tracking-wider text-white/60 uppercase">
+        By accepting you agree to the{" "}
+        <Link href="/terms/" className="underline underline-offset-2 hover:text-white">
+          terms
+        </Link>{" "}
+        and{" "}
+        <Link href="/privacy/" className="underline underline-offset-2 hover:text-white">
+          privacy policy
+        </Link>
+        .
+      </p>
       {declined && (
         <p className="max-w-sm text-center text-sm text-penalty uppercase">
           [Declining is not possible. The System awaits your answer.]

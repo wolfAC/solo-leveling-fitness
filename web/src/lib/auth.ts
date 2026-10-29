@@ -3,6 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   GoogleAuthProvider,
+  OAuthProvider,
   onAuthStateChanged,
   signInWithCredential,
   signInWithPopup,
@@ -13,11 +14,11 @@ import { useEffect } from "react";
 
 import { firebase } from "@/lib/firebase";
 import { isNative } from "@/lib/native/bridge";
-import { nativeGoogleIdToken, nativeSignOut } from "@/lib/native/capabilities";
+import { nativeAppleIdToken, nativeGoogleIdToken, nativeSignOut } from "@/lib/native/capabilities";
 
 export const authKey = ["auth", "user"] as const;
 
-// Google is the only sign-in method (docs/PLAN.md → Decisions). Inside the
+// Google is the main sign-in method (docs/PLAN.md → Decisions). Inside the
 // Flutter shell Google blocks WebView OAuth, so the shell signs in natively
 // and hands over an ID token via the bridge; browsers use the popup.
 export async function signInWithGoogle(): Promise<void> {
@@ -27,6 +28,32 @@ export async function signInWithGoogle(): Promise<void> {
     return;
   }
   await signInWithPopup(firebase().auth, new GoogleAuthProvider());
+}
+
+/**
+ * Sign in with Apple, offered next to Google for App Store guideline 4.8.
+ * Off until the Apple provider is set up in Firebase
+ * (`NEXT_PUBLIC_APPLE_SIGNIN=true`), and never in the Android shell.
+ */
+export function appleSignInAvailable(): boolean {
+  if (process.env.NEXT_PUBLIC_APPLE_SIGNIN !== "true") return false;
+  return !isNative() || /iPhone|iPad|iPod/.test(navigator.userAgent);
+}
+
+export async function signInWithApple(): Promise<void> {
+  const provider = new OAuthProvider("apple.com");
+  if (isNative()) {
+    // Apple signs a hash of the nonce; Firebase checks the raw one against it.
+    const rawNonce = crypto.randomUUID();
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(rawNonce));
+    const nonce = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+    const idToken = await nativeAppleIdToken(nonce);
+    await signInWithCredential(firebase().auth, provider.credential({ idToken, rawNonce }));
+    return;
+  }
+  provider.addScope("email");
+  provider.addScope("name");
+  await signInWithPopup(firebase().auth, provider);
 }
 
 export const usingEmulators = process.env.NEXT_PUBLIC_USE_EMULATORS === "true";

@@ -12,6 +12,7 @@ A new project: a Solo Leveling-themed fitness RPG. It should be more immersive t
    - **Google blocks its sign-in page inside embedded WebViews** (`disallowed_useragent`), so in the app the **shell signs in natively** with the `google_sign_in` package and passes the ID token over the bridge. The web app then calls `signInWithCredential(GoogleAuthProvider.credential(idToken))`.
    - In a normal browser, the web app uses `signInWithPopup`.
    - New bridge events: `AUTH_GOOGLE_REQUEST` → `AUTH_GOOGLE_RESULT {idToken}` / `AUTH_SIGN_OUT`.
+   - **Update (phase 9):** Sign in with Apple is built but off (`NEXT_PUBLIC_APPLE_SIGNIN`), ready for App Store guideline 4.8. It uses `AUTH_APPLE_REQUEST {nonce}` → `AUTH_APPLE_RESULT {idToken}` in the iOS shell and the popup in browsers.
 2. **iOS is a paid app; Android is free.** The Apple Developer fee ($99/yr) is covered by iOS buyers.
    - Suggested price: **$1.99**. Apple's Small Business Program takes 15%, leaving about $1.69 per sale, so about **59 iOS sales a year cover the fee**.
    - It is a one-off purchase with no subscription and no in-app purchases. The loot boxes stay free.
@@ -71,7 +72,7 @@ The app is built one phase at a time. **Each phase ends with something that runs
 | 6 | Shadows and rewards | **Done** (2026-10-29) |
 | 7 | Hunter rankings | **Done** (2026-10-29) |
 | 8 | Nearby hunters and parties | **Built** (2026-10-29); the two-phone party run waits on the phase 3 deploy |
-| 9 | Launch | — |
+| 9 | Launch | **Built** (2026-10-29); store submissions and the prod deploy wait on the user's accounts (docs/LAUNCH.md) |
 
 ### Phase 0: Foundation (done)
 - **Built:**
@@ -276,7 +277,7 @@ The app is built one phase at a time. **Each phase ends with something that runs
   - **Hidden quests:** "Party Hunter" (5 party runs) and "Learning from the Best" (a party run with a higher rank); the public count is now 17.
   - **Shell:** `LOCATION_ONCE` → `LOCATION_RESULT` (low accuracy is enough).
   - **Screens:** `/nearby` (opt-in explainer, filters, cards with band, preset messages, invite, block, report, inbox with invite answers) and `/party` (members, goal progress per member, goal setting, party run).
-  - **At deploy:** add Firestore TTL policies on `presence.expiresAt` and `partyRuns.expiresAt` (`gcloud firestore fields ttls update expiresAt --collection-group=presence --enable-ttl`, and the same for `partyRuns`).
+  - **At deploy:** the TTL policies on `presence.expiresAt` and `partyRuns.expiresAt` are declared in `firestore.indexes.json` (phase 9) and deploy with the rules.
   - **Checks:** unit tests (geohash against the reference, cells, bands, overlap: side by side, late start, different route, short tag-along). Emulator tests: adults only, opt-out deletes, presence has no coordinates (checked field by field), bands, far, stale and blocked hunters hidden both ways, message limits, report and block, party size and leader handover, goal completion with boxes for both, party run paid once to both and kept with a 24-hour expiry. Rules tests: parties are member-only; presence, tracks and reports are server-only. The browser playthrough used two signed-in hunters (`?devUser=`) through opt-in, bands, message, invite and accept, and the goal, with no errors.
   - **Waiting:** two real phones completing a party run (needs the phase 3 deploy and the shell).
 
@@ -288,6 +289,14 @@ The app is built one phase at a time. **Each phase ends with something that runs
   - App Store review, with Sign in with Apple ready as the fallback if guideline 4.8 is raised.
   - Budget and usage alerts checked.
 - **Exit check:** both apps approved and live.
+- **Progress (2026-10-29):**
+  - **Done, tested locally:**
+    - Account deletion: More → Settings → Delete account (typed `DELETE`), through the `deleteAccount` callable (`functions/src/hunters/account.ts`). It removes the hunter and all subcollections, the ranking copy and board entries, presence, messages sent, party membership, reports, gear logs and the Auth user. There are 3 integration tests, plus an end-to-end browser run.
+    - `/privacy` and `/terms`, public and linked from the sign-in notice and Settings. They cover health, location and camera data, the processors, retention and deletion.
+    - Sign in with Apple, behind a flag (see Decision 1).
+    - `firestore.indexes.json` now declares the `inbox.fromUid` collection-group index and the TTL policies on `presence` and `partyRuns`, so they deploy with the rules.
+    - `docs/LAUNCH.md` holds the store copy, the App Store privacy labels, the Play data safety answers, the review notes and the deploy order.
+  - **Waiting on the user:** the trademark decision (docs/LAUNCH.md §2), and everything phase 3 waits on. Also the Apple and Google developer accounts, a contact email, the iOS capabilities in Xcode, and the store submissions.
 
 ## Steps
 

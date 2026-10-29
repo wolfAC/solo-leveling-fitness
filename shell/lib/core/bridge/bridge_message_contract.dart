@@ -78,6 +78,13 @@ class BridgeMessageContract {
     BridgeEventType.authGoogleResult: {
       'requestId': String,
     },
+    BridgeEventType.authAppleRequest: {
+      'requestId': String,
+      'nonce': String,
+    },
+    BridgeEventType.authAppleResult: {
+      'requestId': String,
+    },
     BridgeEventType.authSignOut: {},
     BridgeEventType.appCheckTokenRequest: {
       'requestId': String,

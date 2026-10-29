@@ -5,6 +5,7 @@ import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -13,8 +14,8 @@ import '../bridge/bridge_service.dart';
 import '../config/firebase_values.dart';
 import '../logging/app_logger.dart';
 
-/// Answers the web app's native requests (docs/PLAN.md → §2): Google
-/// sign-in, App Check tokens, haptics and local notifications. Follows
+/// Answers the web app's native requests (docs/PLAN.md → §2): Google and
+/// Apple sign-in, App Check tokens, haptics and local notifications. Follows
 /// [LifecycleBridgeHandler]'s shape — one listener on
 /// [BridgeService.inboundEvents], replies via [BridgeService.sendEvent].
 class NativeCapabilityHandler {
@@ -51,6 +52,8 @@ class NativeCapabilityHandler {
       switch (event.eventType) {
         case BridgeEventType.authGoogleRequest:
           await _reply(BridgeEventType.authGoogleResult, p, _googleIdToken);
+        case BridgeEventType.authAppleRequest:
+          await _reply(BridgeEventType.authAppleResult, p, () => _appleIdToken(p['nonce'] as String));
         case BridgeEventType.authSignOut:
           if (_signInReady) await GoogleSignIn.instance.signOut();
         case BridgeEventType.appCheckTokenRequest:
@@ -90,6 +93,9 @@ class NativeCapabilityHandler {
     if (e is GoogleSignInException) {
       return e.code == GoogleSignInExceptionCode.canceled ? 'Sign-in was cancelled.' : 'Google sign-in failed.';
     }
+    if (e is SignInWithAppleAuthorizationException) {
+      return e.code == AuthorizationErrorCode.canceled ? 'Sign-in was cancelled.' : 'Apple sign-in failed.';
+    }
     if (e is StateError) return e.message;
     return 'The native request failed.';
   }
@@ -108,6 +114,21 @@ class NativeCapabilityHandler {
     final account = await GoogleSignIn.instance.authenticate();
     final idToken = account.authentication.idToken;
     if (idToken == null) throw StateError('Google returned no ID token.');
+    return {'idToken': idToken};
+  }
+
+  /// [hashedNonce] is the SHA-256 of the web's raw nonce; Firebase checks the
+  /// raw one against the token, so a replayed token can't be reused.
+  Future<Map<String, dynamic>> _appleIdToken(String hashedNonce) async {
+    if (!await SignInWithApple.isAvailable()) {
+      throw StateError('Sign in with Apple is not available on this device.');
+    }
+    final credential = await SignInWithApple.getAppleIDCredential(
+      scopes: [AppleIDAuthorizationScopes.email, AppleIDAuthorizationScopes.fullName],
+      nonce: hashedNonce,
+    );
+    final idToken = credential.identityToken;
+    if (idToken == null) throw StateError('Apple returned no ID token.');
     return {'idToken': idToken};
   }
 

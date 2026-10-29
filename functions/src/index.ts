@@ -1,7 +1,9 @@
+import { getAuth } from "firebase-admin/auth";
 import { setGlobalOptions } from "firebase-functions/v2";
 import { HttpsError } from "firebase-functions/v2/https";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 
+import { deleteAccount as removeAccount } from "./hunters/account.js";
 import { claimRaid as claim, startRaid as raid, upgradeShadow as upgrade } from "./hunters/army.js";
 import { completeAwakening as awaken } from "./hunters/awakening.js";
 import { logWeighIn as weighIn, updateOwnedEquipment as setOwned } from "./hunters/body.js";
@@ -170,6 +172,12 @@ export const submitFeedback = signedInCall("submitFeedback", async (uid, request
   const db = adminDb();
   return checkStatus(db, uid, request.data, await serverNow(db));
 });
+
+export const deleteAccount = signedInCall("deleteAccount", async (uid, request) =>
+  removeAccount(adminDb(), uid, request.data, async (id) => {
+    await getAuth().deleteUser(id);
+  }),
+);
 
 export const trackGearClick = signedInCall("trackGearClick", async (uid, request) => {
   const db = adminDb();

@@ -38,6 +38,13 @@ export async function nativeGoogleIdToken(): Promise<string> {
   return result.idToken;
 }
 
+/** Native Sign in with Apple (iOS shell). `nonce` is the SHA-256 of the raw nonce. */
+export async function nativeAppleIdToken(nonce: string): Promise<string> {
+  const result = await request("AUTH_APPLE_REQUEST", { nonce });
+  if (typeof result.idToken !== "string") throw new Error("Apple sign-in returned no token.");
+  return result.idToken;
+}
+
 export function nativeSignOut(): void {
   send("AUTH_SIGN_OUT");
 }

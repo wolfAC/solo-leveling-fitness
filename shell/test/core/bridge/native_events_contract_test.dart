@@ -24,6 +24,7 @@ void main() {
 
   test('accepts each native request with its required fields', () {
     expect(check(web(BridgeEventType.authGoogleRequest, {'requestId': 'r1'})), isNull);
+    expect(check(web(BridgeEventType.authAppleRequest, {'requestId': 'r6', 'nonce': 'abc'})), isNull);
     expect(check(web(BridgeEventType.appCheckTokenRequest, {'requestId': 'r2'})), isNull);
     expect(check(web(BridgeEventType.authSignOut, {})), isNull);
     expect(check(web(BridgeEventType.haptic, {'pattern': 'penalty'})), isNull);
@@ -46,6 +47,7 @@ void main() {
 
   test('rejects requests missing their fields', () {
     expect(check(web(BridgeEventType.authGoogleRequest, {})), BridgeRejectionReason.malformedPayload);
+    expect(check(web(BridgeEventType.authAppleRequest, {'requestId': 'r6'})), BridgeRejectionReason.malformedPayload);
     expect(check(web(BridgeEventType.haptic, {'pattern': ''})), BridgeRejectionReason.malformedPayload);
     expect(check(web(BridgeEventType.runTrackStop, {})), BridgeRejectionReason.malformedPayload);
     expect(
