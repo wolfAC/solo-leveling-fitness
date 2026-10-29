@@ -1,7 +1,6 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import Link from "next/link";
 import { useState } from "react";
 
 import { HunterGate } from "@/components/hunter/HunterGate";
@@ -25,9 +24,6 @@ function Status({ hunter }: { hunter: Hunter }) {
 
   return (
     <main className="flex flex-1 flex-col gap-8 px-4 py-6">
-      <Link href="/" className="mx-auto w-full max-w-[30rem] text-xs tracking-[0.2em] uppercase opacity-80 hover:opacity-100">
-        ← Daily quest
-      </Link>
 
       <StatusWindow
         stats={{

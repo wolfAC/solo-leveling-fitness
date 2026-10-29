@@ -11,6 +11,14 @@ import { BMI_LABEL, CARDIO_PHASE_NAMES, EQUIPMENT, bmi, bmiBand, localeCountry, 
 
 type Step = "body" | "safety" | "status" | "baseline" | "equipment";
 
+const STEP_TITLE: Record<Step, string> = {
+  body: "Player registration",
+  safety: "Safety check",
+  status: "Status",
+  baseline: "Baseline test",
+  equipment: "Inventory",
+};
+
 const SAFETY_QUESTIONS: { key: keyof AwakeningInput["safety"]; text: string }[] = [
   { key: "heart", text: "Has a doctor ever said you have a heart condition?" },
   { key: "chestPain", text: "Do you get chest pain during activity or at rest?" },
@@ -94,8 +102,11 @@ function Awakening({
 
   return (
     <main className="flex flex-1 flex-col justify-center gap-6 px-4 py-10">
+      {/* One window for every step: it grows to the new step instead of re-opening. */}
+      <SystemWindow title={STEP_TITLE[step]}>
+        <div key={step} className="animate-[sys-fade_220ms_ease-out]">
       {step === "body" && (
-        <SystemWindow title="Player registration">
+        <>
           <p className="mb-5">[Enter your physical data.]</p>
           <div className="space-y-4 text-left">
             <Field label="Hunter name">
@@ -147,11 +158,11 @@ function Awakening({
               Next
             </SystemButton>
           </Actions>
-        </SystemWindow>
+        </>
       )}
 
       {step === "safety" && (
-        <SystemWindow title="Safety check">
+        <>
           <p className="mb-5">[Answer honestly. The System adapts your training to your body.]</p>
           <ul className="space-y-3 text-left normal-case">
             {SAFETY_QUESTIONS.map((q) => (
@@ -177,11 +188,11 @@ function Awakening({
               Next
             </SystemButton>
           </Actions>
-        </SystemWindow>
+        </>
       )}
 
       {step === "status" && (
-        <SystemWindow title="Status">
+        <>
           <p className="mb-4">[Body mass index measured.]</p>
           <p className="text-[2.2em] font-semibold leading-none">{value}</p>
           <p className={`mt-2 ${band === "normal" ? "text-sys-green" : "text-sys-gold"}`}>{BMI_LABEL[band]}</p>
@@ -195,11 +206,11 @@ function Awakening({
               Next
             </SystemButton>
           </Actions>
-        </SystemWindow>
+        </>
       )}
 
       {step === "baseline" && (
-        <SystemWindow title="Baseline test">
+        <>
           <p className="mb-5">[Optional. Skip it and the System will estimate.]</p>
           <div className="space-y-4 text-left">
             <Field label="Most push-ups in 1 minute (knee push-ups count)">
@@ -229,11 +240,11 @@ function Awakening({
               Next
             </SystemButton>
           </Actions>
-        </SystemWindow>
+        </>
       )}
 
       {step === "equipment" && (
-        <SystemWindow title="Inventory">
+        <>
           <p className="mb-5">[Select the home equipment you own. Items unlock as you level up.]</p>
           <div className="grid grid-cols-2 gap-2 text-left text-[0.8em]">
             {EQUIPMENT.map((item) => {
@@ -250,9 +261,7 @@ function Awakening({
                         : [...form.ownedEquipment, item.id],
                     })
                   }
-                  className={`min-h-11 border px-3 py-2 text-left uppercase ${
-                    owned ? "border-sys-green bg-sys-green/15 text-sys-green" : "border-white/40 hover:bg-white/10"
-                  }`}
+                  className="sys-tab min-h-11 px-3 py-2 text-left uppercase"
                 >
                   {item.label}
                 </button>
@@ -273,9 +282,10 @@ function Awakening({
               {submit.isPending ? "Awakening…" : "Awaken"}
             </SystemButton>
           </Actions>
-        </SystemWindow>
+        </>
       )}
-
+        </div>
+      </SystemWindow>
     </main>
   );
 }
@@ -310,7 +320,7 @@ function PlanReveal({ result, onBegin }: { result: AwakeningResult; onBegin: () 
 }
 
 const inputClass =
-  "w-full min-h-11 bg-black/30 border border-white/50 px-3 py-2 text-base normal-case tracking-normal outline-none focus:border-[var(--win-rule-peak)]";
+  "sys-input w-full min-h-11 px-3 py-2 text-base normal-case tracking-normal";
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -343,9 +353,7 @@ function YesNo({ value, onChange, label }: { value: boolean | null; onChange: (v
           type="button"
           aria-pressed={value === v}
           onClick={() => onChange(v)}
-          className={`min-h-11 min-w-12 border px-2 text-xs font-semibold uppercase ${
-            value === v ? "border-transparent bg-[#5fd0f0] text-[#05213f] [text-shadow:none]" : "border-white/60"
-          }`}
+          className="sys-tab min-h-11 min-w-12 px-2 text-xs uppercase"
         >
           {v ? "Yes" : "No"}
         </button>

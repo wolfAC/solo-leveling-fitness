@@ -9,6 +9,11 @@
 :root {
   --sys-panel: #366bbb;
   --sys-panel-edge: #28538f;
+  /* The same window over a dark scene (SL11/014 daily quest): deep navy-teal. */
+  --sys-panel-night: #264b77;
+  --sys-panel-night-edge: #12284a;
+  /* Item card (SL13/018): green fill with a bright green glow. */
+  --item-card: #19522e;
   --sys-border: #54b2dc;
   --sys-border-dim: #3d89b7;
   --sys-line-peak: #5ecbfa;
@@ -28,6 +33,9 @@
   --sys-border-late: #7ac8df;
 
   --rank-gold: #e9bb35;
+  --rank-gold-panel: #131311;
+  /* Ragnarok name plate (RG30/007): black box, thin tan border. */
+  --plate-tan: #b49b78;
   --shadow-purple: #8764a6;
   --shadow-purple-hl: #d59df0;
   --gate-blue: #3cbdf4;
@@ -38,27 +46,36 @@
 
 [data-era="awakened"],
 :root {
-  --win-fill: var(--sys-panel);
-  --win-fill-edge: var(--sys-panel-edge);
+  --win-fill: var(--sys-panel-night);
+  --win-fill-edge: var(--sys-panel-night-edge);
   --win-ornament: var(--sys-border);
   --win-ornament-dim: var(--sys-border-dim);
   --win-rule-peak: var(--sys-line-peak);
-  --win-halo: rgb(54 107 187 / 0.6);
+  --win-halo: rgb(84 178 220 / 0.28);
   --win-text-glow: none;
   --win-ornament-glow: none;
-  --win-opacity: 0.86;
+  --win-opacity: 0.94;
+  /* List bars (SL12/014 skills, SL12/013 rewards). */
+  --bar-fill: rgb(96 168 220 / 0.18);
+  --bar-rim: rgb(143 211 244 / 0.45);
+  --bar-selected: rgb(64 190 230 / 0.42);
+  --slot-fill: #0d2747;
 }
 
 [data-era="monarch"] {
-  --win-fill: var(--sys-panel-dark);
-  --win-fill-edge: var(--sys-panel-deep);
+  --win-fill: #0b1d3f;
+  --win-fill-edge: #030a1a;
   --win-ornament: var(--sys-border-late);
   --win-ornament-dim: var(--sys-rim);
   --win-rule-peak: var(--sys-glow);
-  --win-halo: rgb(38 214 251 / 0.45);
-  --win-text-glow: 0 0 6px rgb(38 214 251 / 0.75);
+  --win-halo: rgb(38 214 251 / 0.4);
+  --win-text-glow: 0 0 6px rgb(38 214 251 / 0.6);
   --win-ornament-glow: drop-shadow(0 0 3px var(--sys-glow));
-  --win-opacity: 0.92;
+  --win-opacity: 0.96;
+  --bar-fill: rgb(38 120 190 / 0.16);
+  --bar-rim: rgb(38 214 251 / 0.45);
+  --bar-selected: rgb(38 214 251 / 0.28);
+  --slot-fill: #06132a;
 }
 
 @theme inline {
@@ -95,6 +112,16 @@ body {
   }
 }
 
+/* New content inside a window that stays open (a step change). */
+@keyframes sys-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @keyframes sys-rule-flash {
   0% {
     opacity: 0.2;
@@ -106,12 +133,6 @@ body {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .sys-animate,
-  .sys-animate * {
-    animation: none !important;
-  }
-}
 
 /* Penalty Zone takeover (docs/PLAN.md → §7): red void, scanlines and an
    RGB-split jitter on the window, like the glitch panels in ch 10. */
@@ -169,8 +190,74 @@ body {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .penalty-zone .penalty-glitch {
-    animation: none;
-  }
+
+/* System buttons (components/system/SystemWindow.tsx): thin rim, corner
+   ticks, dark translucent fill; the primary state glows cyan. */
+.sys-button {
+  color: var(--sys-text);
+  background: rgb(4 22 44 / 0.55);
+  border: 1px solid rgb(200 236 255 / 0.55);
+}
+.sys-button:hover:not(:disabled) {
+  background: rgb(64 160 220 / 0.22);
+}
+.sys-button-primary {
+  background: var(--bar-selected);
+  border-color: #9fe6ff;
+  box-shadow: 0 0 10px rgb(95 208 240 / 0.45), inset 0 0 10px rgb(95 208 240 / 0.25);
+}
+.sys-ticks {
+  position: absolute;
+  inset: -2px;
+  pointer-events: none;
+  background:
+    linear-gradient(currentColor, currentColor) top left / 7px 1.5px,
+    linear-gradient(currentColor, currentColor) top left / 1.5px 7px,
+    linear-gradient(currentColor, currentColor) top right / 7px 1.5px,
+    linear-gradient(currentColor, currentColor) top right / 1.5px 7px,
+    linear-gradient(currentColor, currentColor) bottom left / 7px 1.5px,
+    linear-gradient(currentColor, currentColor) bottom left / 1.5px 7px,
+    linear-gradient(currentColor, currentColor) bottom right / 7px 1.5px,
+    linear-gradient(currentColor, currentColor) bottom right / 1.5px 7px;
+  background-repeat: no-repeat;
+  opacity: 0.85;
+}
+
+/* Demon Castle buttons (SL57/003 BUY chips): gold rim on black. */
+.gold-skin .sys-button {
+  color: var(--rank-gold);
+  background: rgb(19 19 17 / 0.9);
+  border-color: rgb(233 187 53 / 0.6);
+}
+.gold-skin .sys-button-primary {
+  background: rgb(233 187 53 / 0.18);
+  border-color: var(--rank-gold);
+  box-shadow: 0 0 10px rgb(233 187 53 / 0.4);
+}
+
+/* Tabs and toggles: list-bar look (SL13/012 inventory tabs, SL12/013 rows). */
+.sys-tab {
+  border: 1px solid var(--bar-rim);
+  background: var(--bar-fill);
+  color: var(--sys-text);
+}
+.sys-tab:hover {
+  background: var(--bar-selected);
+}
+.sys-tab[aria-selected="true"],
+.sys-tab[aria-pressed="true"] {
+  border-color: #9fe6ff;
+  background: var(--bar-selected);
+  box-shadow: 0 0 10px rgb(95 208 240 / 0.45);
+}
+
+/* Text fields: dark slot with the bar rim. */
+.sys-input {
+  border: 1px solid var(--bar-rim);
+  background: var(--slot-fill);
+  color: var(--sys-text);
+}
+.sys-input:focus-visible {
+  outline: 2px solid #9fe6ff;
+  outline-offset: 1px;
 }

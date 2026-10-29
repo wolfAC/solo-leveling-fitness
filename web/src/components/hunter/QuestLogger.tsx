@@ -1,14 +1,16 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { CardioSession } from "@/components/hunter/CardioSession";
 import { DungeonMap } from "@/components/hunter/DungeonMap";
+import { EquipmentIcon } from "@/components/hunter/EquipmentIcon";
 import { repModes, RepSession, type RepMode } from "@/components/hunter/RepSession";
-import { Rule, SystemWindow } from "@/components/system/SystemWindow";
+import { Bar } from "@/components/system/parts";
+import { Rule, SystemButton, SystemWindow } from "@/components/system/SystemWindow";
 import { submitCardio, submitQuestProgress, type ProgressResult, type TrackInput } from "@/lib/api";
-import { EXERCISE_LABEL, isCoreTask, type Quest, type QuestTask } from "@/lib/game";
+import { EXERCISE_LABEL, EXERCISES, isCoreTask, type Quest, type QuestTask } from "@/lib/game";
 import { decodePolyline, formatPace } from "@/lib/geo/route";
 import type { Exercise } from "@/lib/pose/counters";
 
@@ -25,9 +27,18 @@ type Session = { kind: "cardio"; task: QuestTask } | { kind: "reps"; task: Quest
 export function QuestLogger({
   quest,
   bonus = false,
+  title,
+  header,
+  footer,
   onResult,
 }: {
   quest: Quest;
+  /** Window title; defaults to "Log progress" (or "Bonus objective"). */
+  title?: string;
+  /** Shown above the task list, e.g. the quest name and overall progress. */
+  header?: ReactNode;
+  /** Replaces the verified-XP note under the list. */
+  footer?: ReactNode;
   /**
    * The Overachievement bonus objective (docs/PLAN.md → §4c): core tasks at
    * 2× their target, counting only camera- and GPS-verified work.
@@ -37,6 +48,8 @@ export function QuestLogger({
 }) {
   const [error, setError] = useState<string | null>(null);
   const [session, setSession] = useState<Session | null>(null);
+  // One task open at a time; the first unfinished one until the hunter picks.
+  const [openId, setOpenId] = useState<string | null | undefined>(undefined);
   const done = (result: ProgressResult) => {
     setError(null);
     setSession(null);
@@ -63,6 +76,8 @@ export function QuestLogger({
   const tasks = bonus
     ? quest.tasks.filter((t) => isCoreTask(t.id)).map((t) => ({ ...t, target: 2 * t.target, done: t.verifiedDone ?? 0 }))
     : quest.tasks;
+  const open = openId === undefined ? tasks.find((t) => t.done < t.target)?.id : openId;
+  const toggle = (id: string) => setOpenId(open === id ? null : id);
 
   if (session?.kind === "cardio") {
     return (
@@ -89,18 +104,21 @@ export function QuestLogger({
   }
 
   return (
-    <SystemWindow title={bonus ? "Bonus objective" : "Log progress"} icon="none">
+    <SystemWindow title={title ?? (bonus ? "Bonus objective" : "Log progress")} icon={title ? "alert" : "none"}>
+      {header}
       {bonus && (
         <p className="mb-4 text-[0.85em] text-sys-gold">
           [Bonus objective available: double every core task, counted by camera or GPS.]
         </p>
       )}
-      <ul className="space-y-4 text-left">
+      <ul className={`space-y-2 text-left text-[0.92em] ${title ? "-mx-[7%]" : ""}`}>
         {tasks.map((task) =>
           task.exerciseId ? (
             <EquipmentRow
               key={task.id}
               task={task}
+              open={open === task.id}
+              onToggle={() => toggle(task.id)}
               busy={log.isPending}
               onLog={(amount, kg) => log.mutate({ taskId: task.id, amount, ...(kg === undefined ? {} : { kg }) })}
             />
@@ -108,6 +126,8 @@ export function QuestLogger({
             <TaskRow
               key={task.id}
               task={task}
+              open={open === task.id}
+              onToggle={() => toggle(task.id)}
               busy={log.isPending}
               onLog={(amount) => log.mutate({ taskId: task.id, amount })}
               manual={!bonus}
@@ -117,11 +137,13 @@ export function QuestLogger({
         )}
       </ul>
       <Rule className="my-4" />
-      <p className="text-[0.75em] opacity-70">
-        {bonus
-          ? "[Optional. Amounts typed in earlier today don't count toward it.]"
-          : "[Verified entries earn full XP. Typed-in amounts earn half.]"}
-      </p>
+      {footer ?? (
+        <p className="text-[0.75em] opacity-70">
+          {bonus
+            ? "[Optional. Amounts typed in earlier today don't count toward it.]"
+            : "[Verified entries earn full XP. Typed-in amounts earn half.]"}
+        </p>
+      )}
       {error && (
         <p role="alert" className="mt-2 text-[0.8em] text-penalty normal-case">
           {error}
@@ -135,6 +157,38 @@ const MODE_LABEL: Record<RepMode, string> = { camera: "Camera", proximity: "Prox
 
 const unitSuffix = (unit: QuestTask["unit"]) => (unit === "km" ? " km" : unit === "sec" ? " s" : "");
 
+/** Small task glyphs for the list-bar icon square. */
+const TASK_PATHS: Record<string, string> = {
+  cardio: "M13 4a2 2 0 1 0 0 .01M10 21l2-6 3 3v3m-5-12 4 1 3 4m-7-5-3 4",
+  pushups: "M3 17h18M6 17l4-5h6l3 5M10 12l1-3",
+  situps: "M4 18h16M8 18l3-6 5 3M11 12l-1-4",
+  squats: "M12 4a2 2 0 1 0 0 .01M12 7v5l-4 3v4m4-7 4 3v4",
+};
+
+function TaskIcon({ task }: { task: QuestTask }) {
+  if (task.exerciseId) {
+    const equipment = EXERCISES.find((e) => e.id === task.exerciseId)?.equipment[0] ?? "bodyweight";
+    return <EquipmentIcon id={task.standInFor ? "bodyweight" : equipment} className="size-6" />;
+  }
+  return (
+    <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" aria-hidden>
+      <path d={TASK_PATHS[task.id] ?? TASK_PATHS.squats} />
+    </svg>
+  );
+}
+
+const Progress = ({ task, unit }: { task: QuestTask; unit: string }) =>
+  task.done >= task.target ? (
+    <span className="text-sys-green">[Clear]</span>
+  ) : (
+    <span>
+      [{Math.round(task.done * 10) / 10}/{task.target}
+      {unit.trim().toUpperCase()}]
+    </span>
+  );
+
+const inputClass = "mt-1 block min-h-11 w-20 border border-[var(--bar-rim)] bg-[var(--slot-fill)] px-2 text-base text-white";
+
 /**
  * An equipment exercise (docs/PLAN.md → §4): logged set by set, with the load
  * used. The target load is filled in; the server bounds what it accepts.
@@ -142,17 +196,20 @@ const unitSuffix = (unit: QuestTask["unit"]) => (unit === "km" ? " km" : unit ==
 function EquipmentRow({
   task,
   busy,
+  open,
+  onToggle,
   onLog,
 }: {
   task: QuestTask;
+  open: boolean;
+  onToggle: () => void;
   busy: boolean;
   onLog: (amount: number, kg?: number) => void;
 }) {
   const perSet = task.perSet ?? task.target;
   const [amount, setAmount] = useState(String(perSet));
   const [kg, setKg] = useState(task.load ? String(task.load.kg) : "");
-  const remaining = Math.max(0, task.target - task.done);
-  const done = remaining === 0;
+  const done = task.done >= task.target;
   const unit = unitSuffix(task.unit);
   const each = task.load?.perHand ? " each" : "";
   const standIn = task.standInFor ? EXERCISE_LABEL.get(task.standInFor) : null;
@@ -167,60 +224,52 @@ function EquipmentRow({
 
   return (
     <li>
-      <div className="mb-1 flex justify-between gap-3 text-[0.9em]">
-        <span>-{task.label}</span>
-        <span className={done ? "text-sys-green" : undefined}>{done ? "Cleared" : `${remaining}${unit} left`}</span>
-      </div>
-      <p className="mb-2 text-[0.75em] opacity-85">
-        {task.sets} × {perSet}
-        {unit}
-        {task.load && (
+      <Bar
+        icon={<TaskIcon task={task} />}
+        label={task.label}
+        sub={
           <>
-            {" "}
-            @ <span className="text-sys-gold">{task.load.kg} kg</span>
-            {each}
+            {task.sets} × {perSet}
+            {unit}
+            {task.load && ` @ ${task.load.kg} kg${each}`}
+            {standIn && ` · stand-in for ${standIn}`}
           </>
+        }
+        value={<Progress task={task} unit={unit} />}
+        state={done ? "locked" : "normal"}
+        onClick={onToggle}
+        expanded={open}
+        progress={task.done / task.target}
+      >
+        {open && (task.setsLogged ?? []).length > 0 && (
+          <ol className="mb-2 flex flex-wrap gap-x-3 text-[0.72em] opacity-80">
+            {task.setsLogged!.map((set, i) => (
+              <li key={set.at + "-" + i}>
+                Set {i + 1}: {set.amount}
+                {unit}
+                {set.kg !== null && ` @ ${set.kg} kg`}
+              </li>
+            ))}
+          </ol>
         )}
-        {standIn && <span className="block normal-case opacity-80">Stand-in for {standIn}: acquire the item to use it.</span>}
-      </p>
-      {(task.setsLogged ?? []).length > 0 && (
-        <ol className="mb-2 flex flex-wrap gap-x-3 text-[0.7em] opacity-75">
-          {task.setsLogged!.map((set, i) => (
-            <li key={set.at + "-" + i}>
-              Set {i + 1}: {set.amount}
-              {unit}
-              {set.kg !== null && ` @ ${set.kg} kg`}
-            </li>
-          ))}
-        </ol>
-      )}
-      {!done && (
-        <div className="flex flex-wrap items-end gap-2">
-          <label className="text-[0.7em] tracking-wider uppercase">
-            {task.unit === "sec" ? "Seconds" : "Reps"}
-            <input
-              inputMode="numeric"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value.replace(/[^0-9]/g, ""))}
-              className="mt-1 block min-h-11 w-20 border border-white/60 bg-transparent px-2 text-base"
-            />
-          </label>
-          {task.load && (
-            <label className="text-[0.7em] tracking-wider uppercase">
-              kg{each}
-              <input
-                inputMode="decimal"
-                value={kg}
-                onChange={(e) => setKg(e.target.value.replace(/[^0-9.]/g, ""))}
-                className="mt-1 block min-h-11 w-20 border border-white/60 bg-transparent px-2 text-base"
-              />
+        {open && !done && (
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="text-[0.68em] tracking-wider">
+              {task.unit === "sec" ? "Seconds" : "Reps"}
+              <input inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9]/g, ""))} className={inputClass} />
             </label>
-          )}
-          <LogButton primary disabled={busy} onClick={submit}>
-            Log set
-          </LogButton>
-        </div>
-      )}
+            {task.load && (
+              <label className="text-[0.68em] tracking-wider">
+                kg{each}
+                <input inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value.replace(/[^0-9.]/g, ""))} className={inputClass} />
+              </label>
+            )}
+            <SystemButton small primary disabled={busy} onClick={submit}>
+              Log set
+            </SystemButton>
+          </div>
+        )}
+      </Bar>
     </li>
   );
 }
@@ -229,11 +278,15 @@ function TaskRow({
   task,
   busy,
   manual = true,
+  open,
+  onToggle,
   onLog,
   onVerify,
 }: {
   task: QuestTask;
   busy: boolean;
+  open: boolean;
+  onToggle: () => void;
   /** Show the typed-in amount buttons. */
   manual?: boolean;
   onLog: (amount: number) => void;
@@ -249,75 +302,59 @@ function TaskRow({
 
   return (
     <li>
-      <div className="mb-2 flex justify-between gap-3 text-[0.9em]">
-        <span>
-          -{task.label}
-          {verified && <span className="ml-2 text-[0.75em] text-sys-green">[Verified]</span>}
-        </span>
-        <span className={done ? "text-sys-green" : undefined}>{done ? "Cleared" : `${remaining}${unit} left`}</span>
-      </div>
-      {!done && (
-        <div className="mb-2 flex flex-wrap gap-2">
-          {task.kind === "cardio" ? (
-            <LogButton primary disabled={busy} onClick={() => onVerify("camera")}>
-              Start run (GPS)
-            </LogButton>
-          ) : (
-            modes.map((mode) => (
-              <LogButton key={mode} primary disabled={busy} onClick={() => onVerify(mode)}>
-                Count: {MODE_LABEL[mode]}
-              </LogButton>
-            ))
-          )}
-        </div>
-      )}
-      {!done && manual && (
-        <div className="flex flex-wrap gap-2">
-          {steps.map((step) => (
-            <LogButton key={step} disabled={busy} onClick={() => onLog(step)}>
-              +{step}
-              {unit}
-            </LogButton>
-          ))}
-          <LogButton disabled={busy} onClick={() => onLog(remaining)}>
-            Finish ({remaining}
-            {unit})
-          </LogButton>
-        </div>
-      )}
-      {lastRun && (
-        <figure className="mt-3">
-          <DungeonMap points={decodePolyline(lastRun.route)} label={`Route of the last run, ${lastRun.distanceKm} km`} />
-          <figcaption className="mt-1 text-center text-[0.75em] opacity-80">
-            {lastRun.distanceKm} km · {formatPace(lastRun.paceSecPerKm)} /km · {lastRun.paceClass.replace("-", " ")}
-          </figcaption>
-        </figure>
-      )}
+      <Bar
+        icon={<TaskIcon task={task} />}
+        label={task.label}
+        sub={verified ? <span className="text-sys-green">Verified</span> : undefined}
+        value={<Progress task={task} unit={unit} />}
+        state={done ? "locked" : "normal"}
+        onClick={onToggle}
+        expanded={open}
+        progress={task.done / task.target}
+      >
+        {open && !done && (
+          <div className="space-y-3">
+            {/* Verified first: it earns full XP. */}
+            <div className="grid auto-cols-fr grid-flow-col gap-2">
+              {task.kind === "cardio" ? (
+                <SystemButton small primary disabled={busy} onClick={() => onVerify("camera")}>
+                  Start run
+                </SystemButton>
+              ) : (
+                modes.map((mode) => (
+                  <SystemButton key={mode} small primary disabled={busy} onClick={() => onVerify(mode)}>
+                    {MODE_LABEL[mode]}
+                  </SystemButton>
+                ))
+              )}
+            </div>
+            {manual && (
+              <div>
+                <p className="mb-1.5 text-[0.65em] tracking-wider opacity-60">Type it in · half XP</p>
+                <div className="grid grid-cols-3 gap-2">
+                  {steps.map((step) => (
+                    <SystemButton key={step} small disabled={busy} onClick={() => onLog(step)}>
+                      +{step}
+                      {unit}
+                    </SystemButton>
+                  ))}
+                  <SystemButton small disabled={busy} onClick={() => onLog(remaining)}>
+                    All
+                  </SystemButton>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+        {open && lastRun && (
+          <figure className="mt-3">
+            <DungeonMap points={decodePolyline(lastRun.route)} label={`Route of the last run, ${lastRun.distanceKm} km`} />
+            <figcaption className="mt-1 text-center text-[0.72em] opacity-80">
+              {lastRun.distanceKm} km · {formatPace(lastRun.paceSecPerKm)} /km · {lastRun.paceClass.replace("-", " ")}
+            </figcaption>
+          </figure>
+        )}
+      </Bar>
     </li>
-  );
-}
-
-function LogButton({
-  primary = false,
-  disabled,
-  onClick,
-  children,
-}: {
-  primary?: boolean;
-  disabled: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      className={`min-h-11 px-3 text-xs font-semibold tracking-wider uppercase disabled:opacity-50 ${
-        primary ? "bg-[#5fd0f0] text-[#05213f] [text-shadow:none]" : "border border-white/70 hover:bg-white/10"
-      }`}
-    >
-      {children}
-    </button>
   );
 }

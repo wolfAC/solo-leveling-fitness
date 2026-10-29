@@ -3,7 +3,8 @@
 import type { ReactNode } from "react";
 
 import { Stopwatch } from "./ornaments";
-import { Hl, Rule, SystemButton, SystemWindow, type Era } from "./SystemWindow";
+import { ItemCard } from "./parts";
+import { Hl, SystemButton, SystemWindow, type Era } from "./SystemWindow";
 
 export interface QuestGoal {
   label: string;
@@ -167,9 +168,10 @@ function StatCell({
           type="button"
           onClick={onAdd}
           aria-label={`Add a point to ${label}`}
-          className="grid size-6 place-items-center border border-white/70 text-xs leading-none"
+          className="-m-2.5 grid size-11 place-items-center"
         >
-          +
+          {/* The manhwa's tiny "+" square; the button around it keeps a 44px target. */}
+          <span className="grid size-4 place-items-center border border-white/75 text-[0.6rem] leading-none">+</span>
         </button>
       )}
     </div>
@@ -203,7 +205,7 @@ export function StatusWindow({
         <p className="border-b border-white/80 pb-1 text-[1.15em]">HP : {stats.hp}</p>
         <p className="border-b border-white/80 pb-1 text-[1.15em]">MP : {stats.mp}</p>
       </div>
-      <Rule className="mb-4" />
+      <DiamondRule className="mb-4" />
 
       <div className="grid grid-cols-2 gap-x-6 gap-y-2 text-left text-[0.85em]">
         <StatCell label="Strength" value={stats.strength} onAdd={add("strength")} />
@@ -213,29 +215,49 @@ export function StatusWindow({
         <StatCell label="Sense" value={stats.sense} onAdd={add("sense")} />
       </div>
 
-      <p className="mt-4 text-right text-[0.85em]">Available ability points: {stats.freePoints}</p>
+      <DiamondRule className="mt-4" />
+      <p className="mt-3 text-right text-[0.85em]">Available ability points: {stats.freePoints}</p>
     </SystemWindow>
+  );
+}
+
+/** A thin white rule ending in a small diamond on the right (SL12/014 STATS). */
+function DiamondRule({ className = "" }: { className?: string }) {
+  return (
+    <div className={`flex items-center ${className}`} aria-hidden="true">
+      <div className="h-px flex-1 bg-white/80" />
+      <span className="ml-1 size-1.5 rotate-45 bg-white" />
+    </div>
   );
 }
 
 export type Rarity = "base" | "common" | "uncommon" | "rare" | "epic" | "legendary";
 
 export const rarityGlow: Record<Rarity, string> = {
-  base: "rgb(255 255 255 / 0.2)",
-  common: "rgb(255 255 255 / 0.35)",
+  base: "rgb(255 255 255 / 0.25)",
+  common: "rgb(220 235 255 / 0.55)",
   uncommon: "var(--item-glow-green)",
   rare: "var(--sys-glow)",
-  epic: "var(--sys-purple-hl)",
+  epic: "var(--shadow-purple-hl)",
   legendary: "var(--rank-gold)",
 };
 
-/** "Item acquired" tooltip with an icon tile and the green [ITEM: …] name. */
+/** Card fill per rarity; uncommon is the manhwa's green item card (SL13/018). */
+const rarityFill: Record<Rarity, string> = {
+  base: "#14263d",
+  common: "#1c3048",
+  uncommon: "var(--item-card)",
+  rare: "#0b3557",
+  epic: "#35194a",
+  legendary: "#43350c",
+};
+
+/** "Item acquired": the item card with an icon tile and the [ITEM: …] name, glowing in its rarity. */
 export function ItemAcquiredWindow({
   item,
   rarity,
   description,
   icon,
-  era,
 }: {
   item: string;
   rarity: Rarity;
@@ -244,20 +266,17 @@ export function ItemAcquiredWindow({
   era?: Era;
 }) {
   return (
-    <SystemWindow title="Notice" era={era}>
-      <div className="flex items-center gap-4 text-left">
-        <div
-          className="grid size-16 shrink-0 place-items-center bg-black/40"
-          style={{ boxShadow: `0 0 12px 2px ${rarityGlow[rarity]}`, border: `1px solid ${rarityGlow[rarity]}` }}
-        >
-          {icon}
-        </div>
-        <div>
-          <p className="text-sys-green">[Item: {item}]</p>
-          <p className="text-[0.75em] opacity-70">{rarity}</p>
-        </div>
-      </div>
-      <p className="mt-4 text-[0.85em]">{description}</p>
-    </SystemWindow>
+    <div className="space-y-4">
+      <SystemWindow title="Notice">
+        <p>[You have acquired an item.]</p>
+      </SystemWindow>
+      <ItemCard
+        icon={icon}
+        name={item}
+        glow={rarityGlow[rarity]}
+        fill={rarityFill[rarity]}
+        lines={[`Rarity: ${rarity}`, <span key="d" className="normal-case">{description}</span>]}
+      />
+    </div>
   );
 }

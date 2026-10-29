@@ -1,11 +1,11 @@
 "use client";
 
-import Link from "next/link";
 
 import { EmergencyResult, EmergencyWindow } from "@/components/hunter/Emergency";
 import { HunterGate } from "@/components/hunter/HunterGate";
 import { useNoticeQueue } from "@/components/hunter/NoticeQueue";
 import { hiddenNotices } from "@/components/hunter/RewardNotices";
+import { Bar } from "@/components/system/parts";
 import { Hl, SystemWindow } from "@/components/system/SystemWindow";
 import { HIDDEN_QUEST_COUNT, type Hunter } from "@/lib/game";
 
@@ -24,9 +24,6 @@ function QuestLog({ hunter }: { hunter: Hunter }) {
 
   return (
     <main className="flex flex-1 flex-col gap-6 px-4 py-6">
-      <Link href="/" className="mx-auto w-full max-w-[30rem] text-xs tracking-[0.2em] uppercase opacity-80 hover:opacity-100">
-        ← Daily quest
-      </Link>
 
       <EmergencyWindow hunter={hunter} onResult={(r) => notices.push(<EmergencyResult result={r} />, ...hiddenNotices(r.hidden))} />
 
@@ -34,15 +31,15 @@ function QuestLog({ hunter }: { hunter: Hunter }) {
         <p className="mb-4 text-[0.8em] opacity-80">
           [{cleared.length} of {HIDDEN_QUEST_COUNT} cleared]
         </p>
-        <ul className="space-y-2 text-left text-[0.9em]">
+        <ul className="space-y-1.5 text-[0.9em]">
           {cleared.map((q) => (
             <li key={q.title}>
-              -<Hl tone="gold">{q.title}</Hl>
+              <Bar icon={<span className="text-sys-gold">★</span>} label={<Hl tone="gold">{q.title}</Hl>} value="Clear" />
             </li>
           ))}
           {Array.from({ length: unknown }, (_, i) => (
-            <li key={i} className="opacity-50" aria-label="Undiscovered hidden quest">
-              -???
+            <li key={i} aria-label="Undiscovered hidden quest">
+              <Bar icon={<span>?</span>} label="(Unknown)" value="???" state="locked" />
             </li>
           ))}
         </ul>

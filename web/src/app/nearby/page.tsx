@@ -1,7 +1,6 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
 import { useState } from "react";
 
 import { HunterGate } from "@/components/hunter/HunterGate";
@@ -98,9 +97,6 @@ function Nearby({ uid, hunter }: { uid: string; hunter: Hunter }) {
 function Page({ children }: { children: React.ReactNode }) {
   return (
     <main className="flex flex-1 flex-col gap-6 px-4 py-6">
-      <Link href="/" className="mx-auto w-full max-w-[30rem] text-xs tracking-[0.2em] uppercase opacity-80 hover:opacity-100">
-        ← Daily quest
-      </Link>
       {children}
     </main>
   );
@@ -143,7 +139,7 @@ function HunterList({
             type="button"
             aria-pressed={filter === id}
             onClick={() => setFilter(id)}
-            className={`min-h-11 border px-3 text-[0.7em] uppercase ${filter === id ? "border-sys-glow bg-sys-glow/20" : "border-white/40"}`}
+            className="sys-tab min-h-11 px-3 text-[0.7em] uppercase"
           >
             {label}
           </button>
@@ -197,7 +193,7 @@ function HunterCard({
   const report = useMutation({ mutationFn: (reason: string) => reportHunter({ uid: h.uid, reason }), onSuccess: onChanged, onError });
 
   return (
-    <li className="border border-[var(--win-ornament-dim)] bg-black/30 p-3">
+    <li className="border border-[var(--bar-rim)] bg-[var(--bar-fill)] p-3">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate font-semibold">{h.displayName}</p>
@@ -244,7 +240,7 @@ function HunterCard({
 
 function SmallButton({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" onClick={onClick} className="min-h-11 border border-white/50 px-3 text-left text-[0.7em] tracking-wider uppercase hover:bg-white/10">
+    <button type="button" onClick={onClick} className="sys-tab min-h-11 px-3 text-left text-[0.7em] tracking-wider uppercase">
       {children}
     </button>
   );

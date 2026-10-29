@@ -1,7 +1,6 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
 import { useState } from "react";
 
 import { Avatar, AVATAR_STAGE_NAMES, avatarStage } from "@/components/hunter/Avatar";
@@ -28,9 +27,6 @@ function Program({ uid, hunter }: { uid: string; hunter: Hunter }) {
 
   return (
     <main className="flex flex-1 flex-col gap-6 px-4 py-6">
-      <Link href="/" className="mx-auto w-full max-w-[30rem] text-xs tracking-[0.2em] uppercase opacity-80 hover:opacity-100">
-        ← Daily quest
-      </Link>
 
       <SystemWindow title="Hunter" icon="none">
         <Avatar hunter={hunter} className="mx-auto w-40" />
@@ -113,7 +109,7 @@ function WeighInWindow({ uid, hunter }: { uid: string; hunter: Hunter }) {
             inputMode="decimal"
             value={value}
             onChange={(e) => setValue(e.target.value.replace(/[^0-9.]/g, ""))}
-            className="mt-1 block min-h-11 w-28 border border-white/60 bg-transparent px-2 text-base"
+            className="sys-input mt-1 block min-h-11 w-28 px-2 text-base"
           />
         </label>
         <SystemButton primary onClick={() => !save.isPending && submit()}>
@@ -167,7 +163,7 @@ function CountryWindow({ hunter }: { hunter: Hunter }) {
             maxLength={2}
             autoCapitalize="characters"
             onChange={(e) => setValue(e.target.value.replace(/[^a-zA-Z]/g, ""))}
-            className="mt-1 block min-h-11 w-20 border border-white/60 bg-transparent px-2 text-base uppercase"
+            className="sys-input mt-1 block min-h-11 w-20 px-2 text-base uppercase"
           />
         </label>
         <SystemButton primary onClick={() => valid && code !== hunter.country && !save.isPending && save.mutate(code)}>

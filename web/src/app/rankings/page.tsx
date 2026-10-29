@@ -1,12 +1,12 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { Avatar } from "@/components/hunter/Avatar";
 import { HunterGate } from "@/components/hunter/HunterGate";
 import { useNoticeQueue } from "@/components/hunter/NoticeQueue";
+import { Bar, NamePlate } from "@/components/system/parts";
 import { Hl, SystemButton, SystemWindow } from "@/components/system/SystemWindow";
 import { devRefreshBoards, getMyRank, type BoardEntry } from "@/lib/api";
 import { usingEmulators } from "@/lib/auth";
@@ -58,9 +58,6 @@ function Rankings({ uid, hunter }: { uid: string; hunter: Hunter }) {
 
   return (
     <main className="flex flex-1 flex-col gap-6 px-4 py-6 pb-28">
-      <Link href="/" className="mx-auto w-full max-w-[30rem] text-xs tracking-[0.2em] uppercase opacity-80 hover:opacity-100">
-        ← Daily quest
-      </Link>
       <header className="mx-auto w-full max-w-[30rem] text-center">
         <p className="text-[0.65rem] tracking-[0.4em] uppercase opacity-70">Hunter Association</p>
         <h1 className="mt-1 text-2xl font-bold tracking-[0.2em] uppercase">Hunter rankings</h1>
@@ -81,7 +78,7 @@ function Rankings({ uid, hunter }: { uid: string; hunter: Hunter }) {
             aria-selected={tab === id}
             onClick={() => setTab(id)}
             className={`min-h-11 flex-1 truncate border px-2 text-xs tracking-wider uppercase ${
-              tab === id ? "border-sys-glow bg-sys-glow/20" : "border-white/40"
+              tab === id ? "border-[#9fe6ff] bg-[var(--bar-selected)] shadow-[0_0_8px_rgb(95_208_240/0.4)]" : "border-[var(--bar-rim)] bg-[var(--bar-fill)]"
             }`}
           >
             {label}
@@ -102,7 +99,7 @@ function Rankings({ uid, hunter }: { uid: string; hunter: Hunter }) {
       ) : (
         <>
           <Podium entries={entries.slice(0, 3)} metric={metric} me={uid} onOpen={setProfile} />
-          <ol className="mx-auto w-full max-w-[30rem] divide-y divide-white/10" start={4} aria-label="Positions 4 and below">
+          <ol className="mx-auto w-full max-w-[30rem] space-y-1.5" start={4} aria-label="Positions 4 and below">
             {entries.slice(3).map((e, i) => (
               <Row key={e.uid} position={i + 4} entry={e} metric={metric} me={e.uid === uid} onOpen={() => setProfile(e)} />
             ))}
@@ -119,10 +116,11 @@ function Rankings({ uid, hunter }: { uid: string; hunter: Hunter }) {
         </div>
       )}
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--win-ornament-dim)] bg-void/95 px-4 py-3 backdrop-blur">
-        <p className="mx-auto flex max-w-[30rem] items-center justify-between text-sm">
+      {/* Sits just above the tab bar. */}
+      <div className="fixed inset-x-0 bottom-[calc(3.5rem+1px+env(safe-area-inset-bottom))] z-30 bg-void/90 px-4 py-2 backdrop-blur">
+        <p className="mx-auto flex min-h-11 max-w-[30rem] items-center justify-between border border-[#9fe6ff] bg-[var(--bar-selected)] px-3 text-sm uppercase shadow-[0_0_10px_rgb(95_208_240/0.45)]">
           <span className="truncate">
-            You · <span className="opacity-80">{hunter.displayName}</span>
+            You · <span className="opacity-85">{hunter.displayName}</span>
           </span>
           <span className="font-mono">
             {mine.data?.flagged ? (
@@ -184,25 +182,20 @@ function Podium({
         const national = e.title === "National Level Hunter";
         return (
           <li key={e.uid} className={i === 0 ? "order-2" : i === 1 ? "order-1" : "order-3"}>
-            <button
-              type="button"
-              onClick={() => onOpen(e)}
-              className={`flex w-full flex-col items-center border bg-black/40 px-2 pb-3 ${i === 0 ? "pt-5" : "pt-3"} ${
-                e.uid === me ? "outline-2 outline-sys-green" : ""
-              }`}
-              style={{
-                borderColor: RANK_COLOR[e.rank],
-                boxShadow: national ? "0 0 16px var(--shadow-purple-hl)" : `0 0 8px ${RANK_COLOR[e.rank]}`,
-              }}
-            >
-              <span className="font-mono text-lg">#{i + 1}</span>
-              <Avatar hunter={{ rank: e.rank, stats: e.stats }} className={i === 0 ? "w-16" : "w-12"} />
-              <span className="mt-1 w-full truncate text-xs font-semibold">{e.displayName}</span>
-              {e.title && <span className="w-full truncate text-[0.6rem] text-sys-gold">{e.title}</span>}
-              <span className="mt-1 font-mono text-sm" style={{ color: RANK_COLOR[e.rank] }}>
-                {e.rank} · {e[metric].toLocaleString()}
-              </span>
-              <Change change={e.change} />
+            <button type="button" onClick={() => onOpen(e)} className="block w-full">
+              <NamePlate
+                highlight={national ? "var(--shadow-purple-hl)" : e.uid === me ? "var(--sys-green)" : undefined}
+                className={`flex flex-col items-center px-1.5 pb-2.5 ${i === 0 ? "pt-4" : "pt-2.5"}`}
+              >
+                <span className="font-mono text-sm text-[var(--plate-tan)]">No. {i + 1}</span>
+                <Avatar hunter={{ rank: e.rank, stats: e.stats }} className={i === 0 ? "w-16" : "w-12"} />
+                <span className="mt-1 w-full truncate text-[0.8rem] leading-tight">{e.displayName}</span>
+                <span className="text-[0.7rem] leading-tight" style={{ color: RANK_COLOR[e.rank] }}>
+                  {e.rank}-rank hunter
+                </span>
+                <span className="mt-1 font-mono text-xs font-normal opacity-90">{e[metric].toLocaleString()}</span>
+                <Change change={e.change} />
+              </NamePlate>
             </button>
           </li>
         );
@@ -226,27 +219,28 @@ function Row({
 }) {
   return (
     <li>
-      <button
-        type="button"
+      <Bar
         onClick={onOpen}
-        className={`flex min-h-12 w-full items-center gap-3 px-2 py-2 text-left ${me ? "bg-sys-green/15" : "hover:bg-white/5"}`}
-      >
-        <span className="w-9 shrink-0 font-mono text-sm opacity-80">#{position}</span>
-        <span
-          className="grid size-7 shrink-0 place-items-center border text-xs font-bold"
-          style={{ borderColor: RANK_COLOR[entry.rank], color: RANK_COLOR[entry.rank] }}
-        >
-          {entry.rank}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm">{entry.displayName}</span>
-          {entry.title && <span className="block truncate text-[0.65rem] text-sys-gold">{entry.title}</span>}
-        </span>
-        <span className="shrink-0 text-right">
-          <span className="block font-mono text-sm">{entry[metric].toLocaleString()}</span>
-          <Change change={entry.change} />
-        </span>
-      </button>
+        state={me ? "selected" : "normal"}
+        icon={
+          <span className="text-xs font-bold" style={{ color: RANK_COLOR[entry.rank] }}>
+            {entry.rank}
+          </span>
+        }
+        label={
+          <>
+            <span className="mr-2 font-mono text-[0.85em] opacity-70">{position}</span>
+            {entry.displayName}
+          </>
+        }
+        sub={entry.title ?? undefined}
+        value={
+          <>
+            <span className="block">{entry[metric].toLocaleString()}</span>
+            <Change change={entry.change} />
+          </>
+        }
+      />
     </li>
   );
 }
@@ -262,7 +256,7 @@ const STAT_LABEL: Record<string, string> = {
 /** A hunter's public profile (§7): only what the public ranking copy holds. */
 function Profile({ entry, onClose }: { entry: BoardEntry; onClose: () => void }) {
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 px-4" role="dialog" aria-modal="true" aria-label={entry.displayName}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 px-4" role="dialog" aria-modal="true" aria-label={entry.displayName}>
       <div className="w-full">
         <SystemWindow title="Hunter" icon="none">
           <Avatar hunter={{ rank: entry.rank, stats: entry.stats }} className="mx-auto w-28" />

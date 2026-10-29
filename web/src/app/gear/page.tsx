@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 
 import gearCatalog from "@/data/gear.json";
@@ -42,9 +41,6 @@ function Gear({ hunter }: { hunter: Hunter }) {
 
   return (
     <main className="flex flex-1 flex-col gap-8 px-4 py-6">
-      <Link href="/" className="mx-auto w-full max-w-[30rem] text-xs tracking-[0.2em] uppercase opacity-80 hover:opacity-100">
-        ← Daily quest
-      </Link>
 
       {suggested.length > 0 && (
         <SystemWindow title="Suggested" icon="none">
@@ -66,9 +62,7 @@ function Gear({ hunter }: { hunter: Hunter }) {
               role="tab"
               aria-selected={view === v}
               onClick={() => setView(v)}
-              className={`min-h-11 px-4 text-xs font-semibold tracking-wider uppercase ${
-                view === v ? "bg-[#5fd0f0] text-[#05213f] [text-shadow:none]" : "border border-white/70"
-              }`}
+              className="sys-tab min-h-11 px-4 text-xs tracking-wider uppercase"
             >
               By {v}
             </button>

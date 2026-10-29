@@ -1,7 +1,6 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import Link from "next/link";
 import { useState } from "react";
 
 import { AriseSequence } from "@/components/hunter/AriseSequence";
@@ -9,6 +8,7 @@ import { ChallengeRunner } from "@/components/hunter/ChallengeRunner";
 import { HunterGate } from "@/components/hunter/HunterGate";
 import { useNoticeQueue } from "@/components/hunter/NoticeQueue";
 import { hiddenNotices } from "@/components/hunter/RewardNotices";
+import { Bar } from "@/components/system/parts";
 import { Hl, Rule, SystemButton, SystemWindow } from "@/components/system/SystemWindow";
 import { arise, claimRaid, startRaid, upgradeShadow, type AriseResult, type ChallengeResult } from "@/lib/api";
 import { formatDuration } from "@/lib/geo/route";
@@ -42,9 +42,6 @@ function Army({ uid, hunter }: { uid: string; hunter: Hunter }) {
 
   return (
     <main className="flex flex-1 flex-col gap-6 px-4 py-6" data-era="monarch">
-      <Link href="/" className="mx-auto w-full max-w-[30rem] text-xs tracking-[0.2em] uppercase opacity-80 hover:opacity-100">
-        ← Daily quest
-      </Link>
       <p className="mx-auto text-xs tracking-widest uppercase opacity-85">
         Gold <span className="text-sys-gold">{wallet.gold}</span> · Essence <span className="text-sys-purple">{wallet.essence}</span>
       </p>
@@ -99,16 +96,17 @@ function Bosses({ hunter, onNotice }: { hunter: Hunter; onNotice: (...n: React.R
       {open.length === 0 ? (
         <p className="text-[0.85em] opacity-80">[No boss has appeared. Rank up or keep your streak alive.]</p>
       ) : (
-        <ul className="space-y-5 text-left">
+        <ul className="space-y-2">
           {open.map((b) => (
             <li key={b.id}>
-              <p className="text-sys-green">[{b.name}]</p>
-              <p className="mt-1 text-[0.8em] opacity-85">
-                {EXERCISE_NAME[b.exercise as keyof typeof EXERCISE_NAME]} ×{b.reps} within {formatDuration(b.seconds)}
-              </p>
-              <div className="mt-3">
+              <Bar
+                icon={<ShadowGlyph />}
+                label={<span className="text-penalty">{b.name}</span>}
+                sub={`${EXERCISE_NAME[b.exercise as keyof typeof EXERCISE_NAME]} ×${b.reps} within ${formatDuration(b.seconds)}`}
+              >
                 {b.id in defeated ? (
                   <SystemButton
+                    small
                     primary
                     onClick={() => {
                       if (extract.isPending) return;
@@ -121,7 +119,7 @@ function Bosses({ hunter, onNotice }: { hunter: Hunter; onNotice: (...n: React.R
                 ) : (
                   <ChallengeRunner kind="boss" refId={b.id} title={b.name} label="Challenge" active={hunter.challenge} onResult={onFight} />
                 )}
-              </div>
+              </Bar>
             </li>
           ))}
         </ul>
@@ -143,28 +141,29 @@ function Shadows({ shadows, essence }: { shadows: Shadow[]; essence: number }) {
       {shadows.length === 0 ? (
         <p className="text-[0.85em] opacity-80">[No shadows yet. Defeat a boss and extract it.]</p>
       ) : (
-        <ul className="grid grid-cols-2 gap-3 text-left">
+        <ul className="space-y-2">
           {shadows.map((s) => {
             const cost = s.level;
             const canUpgrade = !s.raidId && s.level < SHADOW_MAX_LEVEL && essence >= cost;
             return (
-              <li key={s.id} className="border border-[var(--win-ornament-dim)] bg-black/30 p-3">
-                <p className="truncate text-sys-purple">{s.name}</p>
-                <p className="text-[0.7em] opacity-80">
-                  {GRADES[s.grade].label} · Lv {s.level}
-                </p>
-                <p className="mt-1 font-mono text-lg">{s.power}</p>
-                <p className="text-[0.65em] tracking-wider uppercase opacity-70">{s.raidId ? "On a raid" : "Power"}</p>
-                {s.level < SHADOW_MAX_LEVEL && (
-                  <button
-                    type="button"
-                    disabled={!canUpgrade || upgrade.isPending}
-                    onClick={() => upgrade.mutate(s.id)}
-                    className="mt-2 min-h-11 w-full border border-white/60 text-[0.7em] tracking-wider uppercase disabled:opacity-40"
-                  >
-                    Upgrade · {cost} essence
-                  </button>
-                )}
+              <li key={s.id}>
+                <Bar
+                  icon={<ShadowGlyph />}
+                  label={
+                    <>
+                      [{s.name} Lv.{s.level}]
+                    </>
+                  }
+                  sub={`Rank: ${GRADES[s.grade].label}${s.raidId ? " · on a raid" : ""}`}
+                  value={s.power}
+                  state={s.raidId ? "locked" : "normal"}
+                >
+                  {s.level < SHADOW_MAX_LEVEL && !s.raidId && (
+                    <SystemButton small disabled={!canUpgrade || upgrade.isPending} onClick={() => upgrade.mutate(s.id)}>
+                      Upgrade · {cost} essence
+                    </SystemButton>
+                  )}
+                </Bar>
               </li>
             );
           })}
@@ -225,18 +224,22 @@ function Raids({
   return (
     <SystemWindow title="Raids" icon="none">
       {raids.length > 0 && (
-        <ul className="mb-4 space-y-3 text-left text-[0.85em]">
+        <ul className="mb-4 space-y-2">
           {raids.map((r) => {
             const left = r.endsAt - now;
             return (
-              <li key={r.id} className="flex items-center justify-between gap-3">
-                <span>
-                  {DUNGEONS.find((d) => d.id === r.dungeonId)?.label}
-                  <span className="block text-[0.8em] opacity-75">{left > 0 ? `Returns in ${formatDuration(left / 1000)}` : "Returned"}</span>
-                </span>
-                <SystemButton primary={left <= 0} onClick={() => left <= 0 && !claim.isPending && claim.mutate(r.id)}>
-                  {left > 0 ? "In progress" : "Claim"}
-                </SystemButton>
+              <li key={r.id}>
+                <Bar
+                  icon={<GateGlyph />}
+                  label={DUNGEONS.find((d) => d.id === r.dungeonId)?.label}
+                  sub={left > 0 ? `Returns in ${formatDuration(left / 1000)}` : "Returned"}
+                  value={
+                    <SystemButton small primary={left <= 0} disabled={left > 0} onClick={() => !claim.isPending && claim.mutate(r.id)}>
+                      {left > 0 ? "Raiding" : "Claim"}
+                    </SystemButton>
+                  }
+                  state={left > 0 ? "normal" : "selected"}
+                />
               </li>
             );
           })}
@@ -250,44 +253,43 @@ function Raids({
         <div className="space-y-4 text-left">
           <fieldset>
             <legend className="mb-2 text-[0.8em] text-sys-green">Gate</legend>
-            <div className="flex flex-wrap gap-2">
+            <div className="space-y-1.5" role="radiogroup" aria-label="Gate">
               {DUNGEONS.map((d) => (
-                <button
+                <Bar
                   key={d.id}
-                  type="button"
-                  aria-pressed={d.id === dungeonId}
+                  icon={<GateGlyph />}
+                  label={d.label}
+                  sub={`${d.hours} h · needs ${d.minPower} power`}
+                  value={`${d.gold[0]}–${d.gold[1]} G`}
+                  state={d.id === dungeonId ? "selected" : power >= d.minPower ? "normal" : "locked"}
                   onClick={() => setDungeonId(d.id)}
-                  className={`min-h-11 border px-3 text-[0.7em] uppercase ${d.id === dungeonId ? "border-sys-glow bg-sys-glow/25" : "border-white/40"}`}
-                >
-                  {d.label} · {d.hours}h
-                </button>
+                />
               ))}
             </div>
-            <p className="mt-2 text-[0.75em] opacity-80">
-              Needs {dungeon.minPower} power · Pays {dungeon.gold[0]}–{dungeon.gold[1]} gold
-            </p>
+
           </fieldset>
           <fieldset>
             <legend className="mb-2 text-[0.8em] text-sys-green">Shadows</legend>
-            <div className="flex flex-wrap gap-2">
+            <div className="space-y-1.5">
               {idle.map((s) => {
                 const on = chosen.includes(s.id);
                 return (
-                  <button
+                  <Bar
                     key={s.id}
-                    type="button"
-                    aria-pressed={on}
+                    icon={<ShadowGlyph />}
+                    label={s.name}
+                    value={s.power}
+                    state={on ? "selected" : "normal"}
                     onClick={() => setPicked(on ? chosen.filter((id) => id !== s.id) : [...chosen, s.id])}
-                    className={`min-h-11 border px-3 text-[0.7em] uppercase ${on ? "border-sys-purple bg-shadow/40" : "border-white/40"}`}
-                  >
-                    {s.name} · {s.power}
-                  </button>
+                  />
                 );
               })}
             </div>
           </fieldset>
           <div className="flex items-center justify-between">
-            <span className={`text-[0.85em] ${power >= dungeon.minPower ? "text-sys-green" : "opacity-80"}`}>Power {power}</span>
+            <span className={`text-[0.85em] ${power >= dungeon.minPower ? "text-sys-green" : "opacity-80"}`}>
+              Power {power} / {dungeon.minPower}
+            </span>
             <SystemButton
               primary
               onClick={() =>
@@ -305,5 +307,25 @@ function Raids({
         </p>
       )}
     </SystemWindow>
+  );
+}
+
+/** Shadow soldier glyph: a hooded silhouette with glowing eyes. */
+function ShadowGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-6" aria-hidden>
+      <path d="M12 3c-3.5 0-5.5 3-5.5 6.5 0 2 .7 3.6 1.5 4.6L6 21h12l-2-6.9c.8-1 1.5-2.6 1.5-4.6C17.5 6 15.5 3 12 3z" fill="#0a0a14" stroke="var(--shadow-purple-hl)" strokeWidth="1.2" />
+      <path d="M9.6 10.2h1.6M12.8 10.2h1.6" stroke="var(--sys-glow)" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Dungeon gate glyph: a swirling portal (SL47/012). */
+function GateGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="var(--gate-blue)" strokeWidth={1.4} strokeLinecap="round" aria-hidden>
+      <ellipse cx="12" cy="12" rx="7" ry="9" />
+      <path d="M12 6c2.5 1.5 3 5 1 7s-5 .5-4-2 3.5-1.5 3 0" />
+    </svg>
   );
 }

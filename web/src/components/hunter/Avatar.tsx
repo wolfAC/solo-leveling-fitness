@@ -85,7 +85,7 @@ export function Avatar({ hunter, className = "w-40" }: { hunter: Pick<Hunter, "r
       <ellipse cx={cx} cy="92" rx="58" ry="72" fill={`url(#${id}-aura)`} />
       {/* Rising aura flames from stage 3: the shadow energy of later ranks. */}
       {stage >= 3 && (
-        <g filter={`url(#${id}-blur)`} opacity={0.35 + 0.5 * strength} className="motion-safe:animate-[aura-rise_3.2s_ease-in-out_infinite]">
+        <g filter={`url(#${id}-blur)`} opacity={0.35 + 0.5 * strength} className="animate-[aura-rise_3.2s_ease-in-out_infinite]">
           {[-30, -18, 18, 30].map((dx, i) => (
             <path
               key={dx}

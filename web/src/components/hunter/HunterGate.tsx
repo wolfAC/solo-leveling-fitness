@@ -4,6 +4,7 @@ import type { User } from "firebase/auth";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
+import { BottomNav } from "@/components/hunter/BottomNav";
 import { Hl, SystemButton, eraForRank } from "@/components/system/SystemWindow";
 import { QuestNoticeWindow } from "@/components/system/windows";
 import { devSignIn, signInWithGoogle, useAuthUser, usingEmulators } from "@/lib/auth";
@@ -40,9 +41,15 @@ export function HunterGate({
   if (!user) return <SignInNotice />;
   if (!hunter.isSuccess || redirect) return <Splash />;
 
+  // Game screens get the tab bar; the Penalty Zone takes the whole screen.
+  const nav = need === "hunter" && hunter.data && !hunter.data.penalty;
   return (
-    <div data-era={hunter.data ? eraForRank(hunter.data.rank) : undefined} className="flex flex-1 flex-col">
+    <div
+      data-era={hunter.data ? eraForRank(hunter.data.rank) : undefined}
+      className={`flex flex-1 flex-col ${nav ? "pb-[calc(4rem+env(safe-area-inset-bottom))]" : ""}`}
+    >
       {children({ user, hunter: hunter.data ?? null })}
+      {nav && <BottomNav hunter={hunter.data!} />}
     </div>
   );
 }

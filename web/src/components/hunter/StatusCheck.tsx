@@ -90,7 +90,7 @@ function severityClass(severity: Severity | undefined): string {
   if (severity === "sharp") return "border-penalty bg-penalty/55 text-white";
   if (severity === "moderate") return "border-sys-gold bg-sys-gold/45 text-white";
   if (severity === "mild") return "border-sys-green bg-sys-green/40 text-white";
-  return "border-white/40 hover:bg-white/10";
+  return "border-[var(--bar-rim)] bg-[var(--bar-fill)] hover:bg-[var(--bar-selected)]";
 }
 
 function StatusCheckResult({ result }: { result: FeedbackResult }) {

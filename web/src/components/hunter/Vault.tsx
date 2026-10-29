@@ -4,6 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { BOX_NAME, LootList } from "@/components/hunter/RewardNotices";
+import { Bar } from "@/components/system/parts";
 import { Hl, Rule, SystemButton, SystemWindow } from "@/components/system/SystemWindow";
 import { craftElixir, drinkElixir, openBox, type BoxType, type Loot } from "@/lib/api";
 import type { Hunter } from "@/lib/game";
@@ -57,39 +58,57 @@ export function Vault({ hunter, onNotice }: { hunter: Hunter; onNotice: (...n: R
 
   return (
     <SystemWindow title="Items" icon="none">
-      <ul className="space-y-3 text-left text-[0.85em]">
+      <ul className="space-y-1.5 text-[0.9em]">
         {(["random", "blessed"] as const).map((type) => (
-          <li key={type} className="flex items-center justify-between gap-3">
-            <span>
-              [<Hl tone={type === "blessed" ? "gold" : "green"}>{BOX_NAME[type]}</Hl>] ×{boxes[type]}
-            </span>
-            {boxes[type] > 0 && (
-              <SystemButton primary onClick={() => !busy && open.mutate(type)}>
-                Open
-              </SystemButton>
-            )}
+          <li key={type}>
+            <Bar
+              icon={<BoxIcon blessed={type === "blessed"} />}
+              label={<Hl tone={type === "blessed" ? "gold" : "purple"}>{BOX_NAME[type]}</Hl>}
+              sub={`×${boxes[type]}`}
+              value={
+                boxes[type] > 0 ? (
+                  <SystemButton small primary disabled={busy} onClick={() => open.mutate(type)}>
+                    Open
+                  </SystemButton>
+                ) : undefined
+              }
+              state={boxes[type] > 0 ? "normal" : "locked"}
+            />
           </li>
         ))}
-        <li>[Demon Castle Key] ×{items.castleKeys}</li>
-        <li className="flex items-center justify-between gap-3">
-          <span>[Elixir of Life ingredient] ×{items.elixirParts}</span>
-          {items.elixirParts >= 3 && (
-            <SystemButton onClick={() => !busy && craft.mutate()}>Craft</SystemButton>
-          )}
+        <li>
+          <Bar label="Demon Castle Key" value={`×${items.castleKeys}`} state={items.castleKeys > 0 ? "normal" : "locked"} />
         </li>
         <li>
-          [Elixir of Life] ×{items.elixirs}
-          {items.elixirs > 0 && (
-            <div className="mt-2 flex flex-wrap gap-2">
-              <SystemButton onClick={() => !busy && drink.mutate("streak")}>Protect streak</SystemButton>
-              <SystemButton onClick={() => !busy && drink.mutate("penalty")}>
-                {hunter.penalty ? "Lift the penalty" : "Ward off a penalty"}
-              </SystemButton>
-            </div>
-          )}
+          <Bar
+            label="Elixir of Life ingredient"
+            sub={`×${items.elixirParts} · 3 make an Elixir`}
+            value={
+              items.elixirParts >= 3 ? (
+                <SystemButton small primary disabled={busy} onClick={() => craft.mutate()}>
+                  Craft
+                </SystemButton>
+              ) : undefined
+            }
+            state={items.elixirParts > 0 ? "normal" : "locked"}
+          />
+        </li>
+        <li>
+          <Bar label="Elixir of Life" value={`×${items.elixirs}`} state={items.elixirs > 0 ? "normal" : "locked"}>
+            {items.elixirs > 0 && (
+              <div className="flex flex-wrap gap-2">
+                <SystemButton small disabled={busy} onClick={() => drink.mutate("streak")}>
+                  Protect streak
+                </SystemButton>
+                <SystemButton small disabled={busy} onClick={() => drink.mutate("penalty")}>
+                  {hunter.penalty ? "Lift penalty" : "Ward off penalty"}
+                </SystemButton>
+              </div>
+            )}
+          </Bar>
         </li>
         {(shields.streak > 0 || shields.penalty > 0) && (
-          <li className="text-[0.85em] text-sys-green">
+          <li className="pt-1 text-left text-[0.85em] text-sys-green">
             [Active: {shields.streak > 0 && `streak protection ×${shields.streak}`}
             {shields.streak > 0 && shields.penalty > 0 && ", "}
             {shields.penalty > 0 && `penalty ward ×${shields.penalty}`}]
@@ -108,5 +127,14 @@ export function Vault({ hunter, onNotice }: { hunter: Hunter; onNotice: (...n: R
         </p>
       )}
     </SystemWindow>
+  );
+}
+
+/** Loot box glyph (SL11/012 reward window icon). */
+function BoxIcon({ blessed }: { blessed: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinejoin="round" aria-hidden style={{ color: blessed ? "var(--rank-gold)" : "var(--sys-purple-hl)" }}>
+      <path d="M12 3 20 7.5v9L12 21l-8-4.5v-9z M4 7.5 12 12l8-4.5 M12 12v9" />
+    </svg>
   );
 }

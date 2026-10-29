@@ -37,7 +37,7 @@ function PartyView({ uid, hunter }: { uid: string; hunter: Hunter }) {
           <p>[You are not in a party.]</p>
           <p className="mt-2 text-[0.85em]">[Invite a hunter from the Nearby list to form one. Parties hold up to 4.]</p>
           <div className="mt-5 flex justify-center">
-            <Link href="/nearby/" className="min-h-11 border border-white/60 px-4 py-3 text-xs tracking-wider uppercase hover:bg-white/10">
+            <Link href="/nearby/" className="sys-button relative inline-grid min-h-11 place-items-center px-5 text-xs tracking-wider uppercase">
               Nearby hunters
             </Link>
           </div>
@@ -81,9 +81,6 @@ function PartyView({ uid, hunter }: { uid: string; hunter: Hunter }) {
 function Page({ children }: { children: React.ReactNode }) {
   return (
     <main className="flex flex-1 flex-col gap-6 px-4 py-6">
-      <Link href="/" className="mx-auto w-full max-w-[30rem] text-xs tracking-[0.2em] uppercase opacity-80 hover:opacity-100">
-        ← Daily quest
-      </Link>
       {children}
     </main>
   );
@@ -133,7 +130,7 @@ function Goal({ party, isLeader }: { party: Party; isLeader: boolean }) {
                 type="button"
                 aria-pressed={exercise === e}
                 onClick={() => setExercise(e)}
-                className={`min-h-11 border px-3 text-[0.7em] uppercase ${exercise === e ? "border-sys-glow bg-sys-glow/20" : "border-white/40"}`}
+                className="sys-tab min-h-11 px-3 text-[0.7em] uppercase"
               >
                 {EXERCISE_NAME[e]}
               </button>
@@ -144,7 +141,7 @@ function Goal({ party, isLeader }: { party: Party; isLeader: boolean }) {
                 inputMode="numeric"
                 value={target}
                 onChange={(e) => setTarget(e.target.value.replace(/[^0-9]/g, ""))}
-                className="mt-1 block min-h-11 w-24 border border-white/60 bg-transparent px-2 text-base"
+                className="sys-input mt-1 block min-h-11 w-24 px-2 text-base"
               />
             </label>
           </div>

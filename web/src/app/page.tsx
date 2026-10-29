@@ -13,11 +13,12 @@ import { QuestLogger } from "@/components/hunter/QuestLogger";
 import { RankUpTrial, TrialResultNotice } from "@/components/hunter/RankUpTrial";
 import { hiddenNotices, OverachievementNotice } from "@/components/hunter/RewardNotices";
 import { StatusCheck } from "@/components/hunter/StatusCheck";
+import { Stopwatch } from "@/components/system/ornaments";
 import { Hl, SystemButton, SystemWindow } from "@/components/system/SystemWindow";
 import { DailyQuestWindow, ItemAcquiredWindow, LevelUpWindow } from "@/components/system/windows";
 import { devAdvanceDay, type PenaltyResult, type ProgressResult } from "@/lib/api";
 import { devClockSkew, setDevClockSkew, usingEmulators } from "@/lib/auth";
-import { availableBosses, overachieveOpen, weighInDue, type Hunter } from "@/lib/game";
+import { availableBosses, overachieveOpen, weighInDue, type Hunter, type Quest } from "@/lib/game";
 import { useQuest } from "@/lib/hunter";
 import { useQuestNotifications } from "@/lib/native/notifications";
 import { useNow } from "@/lib/useNow";
@@ -129,8 +130,14 @@ function Dashboard({ uid, hunter }: { uid: string; hunter: Hunter }) {
   }
 
   return (
-    <main className="flex flex-1 flex-col gap-8 px-4 pb-16">
+    <main className="flex flex-1 flex-col gap-5 px-4 pb-8">
       <HunterHeader hunter={hunter} />
+
+      <Alerts
+        awakeningDay={quest.data?.awakeningDay ?? null}
+        bossWaiting={bossWaiting}
+        weighIn={weighInDue(hunter)}
+      />
 
       {quest.data?.status === "rest" ? (
         <SystemWindow title="Notice">
@@ -139,35 +146,34 @@ function Dashboard({ uid, hunter }: { uid: string; hunter: Hunter }) {
         </SystemWindow>
       ) : quest.data ? (
         <>
-          <DailyQuestWindow
-            name={QUEST_NAME}
-            fractionLeft={fractionLeft}
-            goals={quest.data.tasks.map((t) => ({
-              label: t.label,
-              done: t.done,
-              target: t.target,
-              unit: t.unit === "km" ? "KM" : undefined,
-            }))}
-          />
-          {quest.data.awakeningDay !== null && (
-            <p className="mx-auto max-w-[30rem] text-center text-xs tracking-wider text-sys-gold uppercase">
-              [Awakening week · day {quest.data.awakeningDay} of 7 · XP ×3]
-            </p>
+          {quest.data.status === "active" ? (
+            <QuestLogger
+              quest={quest.data}
+              title="Quest Info"
+              header={<QuestSummary quest={quest.data} />}
+              footer={<QuestCaution fractionLeft={fractionLeft} />}
+              onResult={onResult}
+            />
+          ) : (
+            <DailyQuestWindow
+              name={QUEST_NAME}
+              fractionLeft={fractionLeft}
+              goals={quest.data.tasks.map((t) => ({
+                label: t.label,
+                done: t.done,
+                target: t.target,
+                unit: t.unit === "km" ? "KM" : undefined,
+              }))}
+            />
           )}
           <EmergencyWindow
             hunter={hunter}
             onResult={(r) => notices.push(<EmergencyResult result={r} />, ...hiddenNotices(r.hidden))}
           />
-          {bossWaiting && (
-            <Link href="/army/" className="mx-auto text-center text-xs tracking-wider text-penalty uppercase underline-offset-4 hover:underline">
-              [A boss has appeared · face it in the shadow army]
-            </Link>
-          )}
           <RankUpTrial
             hunter={hunter}
             onResult={(r) => notices.push(<TrialResultNotice result={r} />, ...hiddenNotices(r.hidden))}
           />
-          {quest.data.status === "active" && <QuestLogger quest={quest.data} onResult={onResult} />}
           {quest.data.status === "completed" && !checkOpen && overachieveOpen(hunter, quest.data, now) && (
             <QuestLogger quest={quest.data} bonus onResult={onResult} />
           )}
@@ -182,33 +188,91 @@ function Dashboard({ uid, hunter }: { uid: string; hunter: Hunter }) {
         <p className="text-center text-sm opacity-70">Loading today&apos;s quest…</p>
       )}
 
-      {weighInDue(hunter) && (
-        <Link href="/hunter/" className="mx-auto text-center text-xs tracking-wider text-sys-gold uppercase underline-offset-4 hover:underline">
-          [Re-weigh due · update your status]
-        </Link>
-      )}
-
-      <nav className="mx-auto flex w-full max-w-[30rem] flex-wrap justify-center gap-3">
-        {[
-          ["/hunter/", "Hunter"],
-          ["/rankings/", "Rankings"],
-          ["/army/", "Army"],
-          ["/quests/", "Quests"],
-          ["/nearby/", "Nearby"],
-          ["/party/", "Party"],
-          ["/castle/", "Castle"],
-          ["/inventory/", "Inventory"],
-          ["/gear/", "Gear"],
-        ].map(([href, label]) => (
-          <Link key={href} href={href} className="min-h-11 border border-white/60 px-4 py-3 text-xs tracking-wider uppercase hover:bg-white/10">
-            {label}
-          </Link>
-        ))}
-      </nav>
-
       {usingEmulators && <DevTools />}
+
       {notices.overlay}
     </main>
+  );
+}
+
+/** Quest name with an overall completion ring, above the task list. */
+function QuestSummary({ quest }: { quest: Quest }) {
+  const cleared = quest.tasks.filter((t) => t.done >= t.target).length;
+  const share = quest.tasks.reduce((sum, t) => sum + Math.min(1, t.done / t.target), 0) / Math.max(1, quest.tasks.length);
+  const r = 22;
+  const c = 2 * Math.PI * r;
+  return (
+    <div className="mb-5 flex items-center gap-4 text-left">
+      <div className="relative grid size-16 shrink-0 place-items-center">
+        <svg viewBox="0 0 52 52" className="absolute inset-0 -rotate-90" aria-hidden="true">
+          <circle cx="26" cy="26" r={r} fill="none" stroke="rgb(255 255 255 / 0.1)" strokeWidth="4" />
+          <circle
+            cx="26"
+            cy="26"
+            r={r}
+            fill="none"
+            stroke="var(--sys-line-peak)"
+            strokeWidth="4"
+            strokeDasharray={c}
+            strokeDashoffset={c * (1 - share)}
+            className="transition-[stroke-dashoffset] duration-700"
+            style={{ filter: "drop-shadow(0 0 4px var(--sys-line-peak))" }}
+          />
+        </svg>
+        <span className="font-mono text-sm font-semibold">{Math.round(share * 100)}%</span>
+      </div>
+      <div className="min-w-0">
+        <p className="text-[0.7em] tracking-[0.2em] text-sys-green">Daily quest</p>
+        <p className="leading-snug">{QUEST_NAME}</p>
+        <p className="mt-1 text-[0.72em] opacity-75">
+          {cleared}/{quest.tasks.length} goals cleared · tap a goal to log it
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function QuestCaution({ fractionLeft }: { fractionLeft: number }) {
+  const color = fractionLeft > 0.5 ? "var(--sys-green)" : fractionLeft > 0.25 ? "#e8d35a" : "var(--penalty-red-bright)";
+  return (
+    <div className="flex items-center gap-3 text-left text-[0.78em]">
+      <Stopwatch className="size-9 shrink-0" color={color} />
+      <p>
+        <Hl tone="red">Caution!</Hl> If the daily quest remains incomplete, penalties will be given accordingly.
+        <span className="mt-1 block text-[0.9em] opacity-70">Verified entries earn full XP. Typed-in amounts earn half.</span>
+      </p>
+    </div>
+  );
+}
+
+/** Short System alerts above the quest: each one a single tappable bar. */
+function Alerts({ awakeningDay, bossWaiting, weighIn }: { awakeningDay: number | null; bossWaiting: boolean; weighIn: boolean }) {
+  if (awakeningDay === null && !bossWaiting && !weighIn) return null;
+  const bar = "mx-auto flex w-full max-w-[30rem] min-h-11 items-center gap-3 border px-3 py-2 text-left text-[0.72rem] tracking-wider uppercase";
+  return (
+    <div className="flex flex-col gap-2">
+      {awakeningDay !== null && (
+        <p className={`${bar} border-[var(--sys-gold)]/50 bg-[rgb(207_192_117/0.08)] text-sys-gold`}>
+          <span aria-hidden="true" className="size-2 rotate-45 bg-sys-gold shadow-[0_0_6px_var(--sys-gold)]" />
+          <span className="flex-1">Awakening week · day {awakeningDay} of 7</span>
+          <span className="font-mono font-semibold">XP ×3</span>
+        </p>
+      )}
+      {bossWaiting && (
+        <Link href="/army/" className={`${bar} border-penalty/60 bg-penalty/10 text-penalty transition-colors hover:bg-penalty/20`}>
+          <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-penalty" />
+          <span className="flex-1">A boss has appeared · face it</span>
+          <span aria-hidden="true">›</span>
+        </Link>
+      )}
+      {weighIn && (
+        <Link href="/hunter/" className={`${bar} border-[var(--sys-gold)]/50 bg-[rgb(207_192_117/0.08)] text-sys-gold transition-colors hover:bg-[rgb(207_192_117/0.16)]`}>
+          <span aria-hidden="true" className="size-2 rounded-full bg-sys-gold" />
+          <span className="flex-1">Re-weigh due · update your status</span>
+          <span aria-hidden="true">›</span>
+        </Link>
+      )}
+    </div>
   );
 }
 

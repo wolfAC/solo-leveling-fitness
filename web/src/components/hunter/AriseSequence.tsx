@@ -13,11 +13,11 @@ export function AriseSequence({ bossName, result, onClose }: { bossName: string;
     <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-8 overflow-hidden bg-void px-4">
       <div
         aria-hidden
-        className="absolute inset-x-0 bottom-0 h-2/3 motion-safe:animate-[aura-rise_2.4s_ease-in-out_infinite]"
+        className="absolute inset-x-0 bottom-0 h-2/3 animate-[aura-rise_2.4s_ease-in-out_infinite]"
         style={{ background: "radial-gradient(ellipse at 50% 100%, rgb(135 100 166 / 0.55), transparent 70%)" }}
       />
       <p
-        className="relative text-6xl font-bold tracking-[0.3em] text-sys-purple motion-safe:animate-[sys-open_0.9s_ease-out]"
+        className="relative text-6xl font-bold tracking-[0.3em] text-sys-purple animate-[sys-open_0.9s_ease-out]"
         style={{ textShadow: "0 0 18px var(--shadow-purple-hl)" }}
       >
         ARISE
