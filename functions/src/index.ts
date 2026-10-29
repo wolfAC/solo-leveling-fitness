@@ -1,5 +1,5 @@
 import { setGlobalOptions } from "firebase-functions/v2";
-import { HttpsError, onCall, type CallableRequest } from "firebase-functions/v2/https";
+import { HttpsError } from "firebase-functions/v2/https";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 
 import { completeAwakening as awaken } from "./hunters/awakening.js";
@@ -9,10 +9,12 @@ import { submitQuestProgress as logProgress } from "./hunters/progress.js";
 import { resetHunter, runDailyReset } from "./hunters/reset.js";
 import { allocateStats as allocate } from "./hunters/stats.js";
 import { adminDb } from "./lib/admin.js";
+import { signedInCall } from "./lib/callable.js";
 import { advanceClock, isEmulator, serverNow } from "./lib/clock.js";
 
 // docs/COSTS.md → functions settings: one region near users, small instances,
-// many requests per instance, no warm instances.
+// many requests per instance, no warm instances. Per-callable abuse limits
+// live in lib/callable.ts.
 setGlobalOptions({
   region: "asia-south1",
   memory: "256MiB",
@@ -20,48 +22,41 @@ setGlobalOptions({
   minInstances: 0,
 });
 
-function requireUid(request: CallableRequest): string {
-  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in first.");
-  return request.auth.uid;
-}
-
-export const completeAwakening = onCall(async (request) => {
+export const completeAwakening = signedInCall("completeAwakening", async (uid, request) => {
   const db = adminDb();
-  return awaken(db, requireUid(request), request.data, await serverNow(db));
+  return awaken(db, uid, request.data, await serverNow(db));
 });
 
-export const submitQuestProgress = onCall(async (request) => {
+export const submitQuestProgress = signedInCall("submitQuestProgress", async (uid, request) => {
   const db = adminDb();
-  return logProgress(db, requireUid(request), request.data, await serverNow(db));
+  return logProgress(db, uid, request.data, await serverNow(db));
 });
 
-export const allocateStats = onCall(async (request) => {
-  return allocate(adminDb(), requireUid(request), request.data);
+export const allocateStats = signedInCall("allocateStats", async (uid, request) => allocate(adminDb(), uid, request.data));
+
+export const enterPenaltyZone = signedInCall("enterPenaltyZone", async (uid) => {
+  const db = adminDb();
+  return enterZone(db, uid, await serverNow(db));
 });
 
-export const enterPenaltyZone = onCall(async (request) => {
+export const submitPenaltyProgress = signedInCall("submitPenaltyProgress", async (uid, request) => {
   const db = adminDb();
-  return enterZone(db, requireUid(request), await serverNow(db));
+  return logPenalty(db, uid, request.data, await serverNow(db));
 });
 
-export const submitPenaltyProgress = onCall(async (request) => {
+export const submitFeedback = signedInCall("submitFeedback", async (uid, request) => {
   const db = adminDb();
-  return logPenalty(db, requireUid(request), request.data, await serverNow(db));
+  return checkStatus(db, uid, request.data, await serverNow(db));
 });
 
-export const submitFeedback = onCall(async (request) => {
+export const trackGearClick = signedInCall("trackGearClick", async (uid, request) => {
   const db = adminDb();
-  return checkStatus(db, requireUid(request), request.data, await serverNow(db));
-});
-
-export const trackGearClick = onCall(async (request) => {
-  const db = adminDb();
-  await logGearClick(db, requireUid(request), request.data, await serverNow(db));
+  await logGearClick(db, uid, request.data, await serverNow(db));
   return { ok: true };
 });
 
 /** Hourly: fail expired penalties, then roll over hunters whose local midnight has passed. */
-export const dailyReset = onSchedule({ schedule: "every 60 minutes", timeoutSeconds: 540 }, async () => {
+export const dailyReset = onSchedule({ schedule: "every 60 minutes", timeoutSeconds: 540, maxInstances: 1 }, async () => {
   const db = adminDb();
   const now = Date.now();
   await expirePenalties(db, now);
@@ -72,11 +67,11 @@ export const dailyReset = onSchedule({ schedule: "every 60 minutes", timeoutSeco
  * Emulator only: jump the server clock forward one day and run the caller's
  * reset, so a week of play can be checked in an afternoon.
  */
-export const devAdvanceDay = onCall(async (request) => {
+export const devAdvanceDay = signedInCall("devAdvanceDay", async (uid) => {
   if (!isEmulator) throw new HttpsError("permission-denied", "Only available in the emulator.");
   const db = adminDb();
   const now = await advanceClock(db, 86_400_000);
   await expirePenalties(db, now);
-  await resetHunter(db, requireUid(request), now);
+  await resetHunter(db, uid, now);
   return { now };
 });

@@ -1,0 +1,16 @@
+{
+  "appName": "Solo Leveling Arise",
+  "applicationId": "io.github.wolfac.sololeveling",
+  "packageName": "solo_leveling_shell",
+  "webUrl": {
+    "prod": "https://sl-arise-prod.vercel.app/",
+    "dev": "https://sl-arise-dev.vercel.app/"
+  },
+  "trustedFrameHosts": ["www.google.com", "www.recaptcha.net"],
+  "colors": {
+    "background": "#05070D",
+    "backgroundDark": "#05070D",
+    "launcherBackground": "#05070D",
+    "launcherBackgroundDark": "#05070D"
+  }
+}

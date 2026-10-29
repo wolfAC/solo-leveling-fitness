@@ -19,14 +19,16 @@ A new project: a Solo Leveling-themed fitness RPG. It should be more immersive t
 3. **Rep counting runs only on the phone** (MediaPipe, §3a). There is no server-side AI.
 4. **Route maps are drawn as a styled SVG "dungeon map"** from the encoded GPS track. No map tiles and no Google Maps.
 5. **Leaderboard:** every view reads **one saved top-100 document**, rewritten every 10 minutes by `refreshLeaderboard`.
-6. **Abuse limits: Cloudflare + Firebase App Check.**
-   - **Domain on Cloudflare** (about $10/yr). The web app is served from **Cloudflare Pages**, which has free unlimited bandwidth, instead of Firebase Hosting.
-   - The MediaPipe wasm and model are served from Pages as well, with long cache headers.
-   - **API through Cloudflare:** callables go through a **Cloudflare Worker at `api.<domain>`**, which forwards to Cloud Functions. Cloudflare's WAF, bot protection and **rate-limiting rules** (per IP and per uid) stop floods before they reach Firebase billing.
-   - **App Check** on every callable (`enforceAppCheck: true`), and the Worker checks that the `X-Firebase-AppCheck` header is present before forwarding.
-     - **In the app,** the shell gets App Check tokens natively (`firebase_app_check`: Play Integrity / App Attest) and gives them to the web app through a **custom App Check provider** in the bridge: `APP_CHECK_TOKEN_REQUEST` → `APP_CHECK_TOKEN_RESULT {token, expireTimeMillis}`.
-     - **In a browser,** the provider is reCAPTCHA v3.
-   - **Locking down the functions:** Firestore rules still deny direct writes. Function URLs only accept requests that carry a valid App Check token, so calling the raw `cloudfunctions.net` URL without one gets nothing.
+6. **Hosting on Vercel; abuse limits from App Check and function caps** (changed 2026-10-29: Vercel replaces Cloudflare, no custom domain yet).
+   - **The static export (`web/out`) is uploaded to Vercel** as two projects, `sl-arise-dev` and `sl-arise-prod`, served at `*.vercel.app` until a domain is bought. Vercel only serves files; every game call still goes straight to Cloud Functions.
+   - The site is built locally with the matching `web/.env.dev` / `web/.env.prod` and uploaded as-is (`pnpm deploy:web dev|prod`), so Vercel needs no environment variables or build step.
+   - **Vercel's Hobby plan is for non-commercial use only.** It is fine while the app is in development; before launch (sponsored gear, paid iOS app) move to Pro ($20/month) or to Cloudflare Pages, which stays free.
+   - **There is no API proxy.** Without the Cloudflare Worker, floods are held back inside Firebase instead:
+     - **App Check** on every callable (`enforceAppCheck: true`; off in the emulator only). A request without a valid token is rejected before the function body runs.
+       - **In the app,** the shell gets App Check tokens natively (`firebase_app_check`: Play Integrity / App Attest) and gives them to the web app through a **custom App Check provider** in the bridge: `APP_CHECK_TOKEN_REQUEST` → `APP_CHECK_TOKEN_RESULT {token, expireTimeMillis}`.
+       - **In a browser,** the provider is reCAPTCHA v3.
+     - **`maxInstances` on every function** (10 for callables), so even a flood that gets through has a hard ceiling on cost.
+     - **A per-uid rate limit** in each function instance (30 calls a minute, `submit*` calls 10 a minute). It costs nothing because it keeps no database state; together with the instance cap it bounds what one account can do.
    - **Budget alerts** at $10, $50 and $200.
 7. **Firebase now appears in the shell, in a minimal form:** `firebase_core`, `firebase_app_check` and `google_sign_in` only. All game data still goes through the web app.
 
@@ -43,7 +45,7 @@ Projects/solo-leveling-fitness/        (single git repo, branch main)
   firebase.json, firestore.rules, .firebaserc (dev and prod projects)
 ```
 - **Web app:** the whole game UI, written in Next.js as client components. It uses `output: "export"`, the same setup as `cravio-app/next.config.*`.
-  - All game logic runs in Cloud Functions, so a Next server isn't needed. A static export also deploys simply to **Cloudflare Pages** (dev and prod projects on the user's Cloudflare domain); the shell's `webUrl` must be HTTPS.
+  - All game logic runs in Cloud Functions, so a Next server isn't needed. A static export also uploads simply to **Vercel** (dev and prod projects at `*.vercel.app` for now); the shell's `webUrl` must be HTTPS.
   - Because of the static export, pages need fixed routes (`/`, `/awakening`, `/quests`, `/army`, `/penalty`, `/hunter`, `/rankings`, `/inventory`, `/gear`, `/castle`, `/nearby`, `/party`). Documents are loaded on the client with TanStack Query, not through dynamic route segments.
 - **Shell:** adds only what the web app can't do itself: native Google sign-in, App Check tokens, haptics (the iOS WebView ignores `navigator.vibrate`), step data from HealthKit / Health Connect, local notifications, and app lifecycle events.
 - **Cheating:** the server is the only source of XP, gold, ranks and raid timers. Clients send actions, and Cloud Functions validate them and use the server clock. Firestore rules stop clients writing those fields directly.
@@ -60,11 +62,11 @@ The app is built one phase at a time. **Each phase ends with something that runs
 
 | Phase | Name | Status |
 |---|---|---|
-| 0 | Foundation | **Done**, apart from creating the Firebase projects and the Cloudflare domain |
+| 0 | Foundation | **Done** (Firebase projects `sl-arise-dev` / `sl-arise-prod` created 2026-10-29) |
 | 1 | Awakening and the daily loop | **Done** (2026-10-29) |
 | 2 | Penalty Zone and Status Check | **Done** (2026-10-29) |
-| 3 | Native shell and the cloud | Next (needs the Firebase projects and Cloudflare domain) |
-| 4 | Verified activity | — |
+| 3 | Native shell and the cloud | **Built** (2026-10-29); deploy and on-phone checks wait on the Blaze plan |
+| 4 | Verified activity | **In progress** |
 | 5 | Training depth | — |
 | 6 | Shadows and rewards | — |
 | 7 | Hunter rankings | — |
@@ -79,10 +81,7 @@ The app is built one phase at a time. **Each phase ends with something that runs
   - The local `.env.local` pointing at the emulators.
   - The chapter survey: 43 crops and `reference/ui-index.md`.
   - The System-window components in both styles (awakened for E–C, monarch for B+), with `eraForRank()` and the `/system-gallery` dev page.
-- **Still open:**
-  - Create the Firebase projects (dev and prod).
-  - Register the domain on Cloudflare.
-  - Neither blocks phases 1–2.
+- **Done later (2026-10-29):** the Firebase projects `sl-arise-dev` and `sl-arise-prod`, with Firestore in asia-south1. No custom domain yet; the site is on `*.vercel.app` (Decision 6).
 
 ### Phase 1: Awakening and the daily loop (done)
 **Goal:** a new player signs in, onboards, and plays their first week of daily quests.
@@ -148,26 +147,35 @@ The app is built one phase at a time. **Each phase ends with something that runs
   - **Emulator-only:** "Dev: next day" also stores the dev clock offset so countdowns stay right.
 
 ### Phase 3: Native shell and the cloud
-**Goal:** the same game runs on a real phone, behind Cloudflare and App Check.
-- **Needs:** the Firebase projects and the Cloudflare domain.
+**Goal:** the same game runs on a real phone, served from Vercel and protected by App Check.
+- **Needs:** the Firebase projects (done), the Blaze plan on both (Storage and Functions), Google sign-in switched on, a Vercel login, and a reCAPTCHA v3 key for the browser.
 - **Builds:**
   - Generate `shell/` with `create-shell.sh`.
   - The bridge (§2, §3):
     - native Google sign-in through `AUTH_GOOGLE_*`
     - the App Check token provider
     - haptics, local notifications and lifecycle events
-  - Cloudflare Pages deploy, the API Worker with rate limits, `enforceAppCheck` on every callable, and budget alerts.
+  - Vercel deploy of the static site, `enforceAppCheck`, `maxInstances` and the per-uid rate limit on every callable, and budget alerts.
   - Deploy the dev functions and rules.
 - **Exit checks:**
   - On a phone: sign in, finish a quest, feel the haptics, and get the scheduled Penalty notification.
   - A call without App Check is rejected.
+- **Progress (2026-10-29):**
+  - **Done, tested locally:**
+    - Functions: every callable goes through `signedInCall` (`functions/src/lib/callable.ts`): App Check enforced outside the emulator, `maxInstances: 10`, and a per-uid limit of 30 calls a minute (10 for `submit*`). The hourly reset has `maxInstances: 1`.
+    - Web: the bridge client (`web/src/lib/native/`) with the handshake, request/reply by `requestId`, native Google sign-in, the App Check custom provider (reCAPTCHA v3 in browsers), shell haptics, and notifications: a quest warning 3 hours before the reset and a penalty warning 30 minutes before it ends.
+    - Vercel: `pnpm deploy:web dev|prod` builds with `web/.env.<target>` and uploads `web/out`.
+    - Shell (`shell/`, from `shell.json`, applicationId `io.github.wolfac.sololeveling`): Firebase options per flavor, App Check (debug providers in debug builds; Play Integrity / App Attest in release), `NativeCapabilityHandler`, the lifecycle handler wired in, and the `SoloLevelingShell` user-agent marker. Notifications are inexact, so no exact-alarm permission is needed. The dev APK builds, and 82 Flutter tests pass.
+    - Firebase: Android and iOS apps registered in both projects; the debug SHA-1 is on the dev Android app.
+  - **Waiting on the user:** the Blaze plan (Storage and Functions), Google sign-in enabled (this creates the OAuth client IDs that go into `shell/lib/core/config/firebase_values.dart`), a Vercel login, and a reCAPTCHA v3 key registered in App Check.
+  - **Still to build after that:** the iOS setup (reversed client ID URL scheme, App Attest entitlement; needs the Apple developer account), deploying the dev functions and rules, the first Vercel deploy, and the on-phone exit checks.
 
 ### Phase 4: Verified activity
 **Goal:** reps and distance are proven, not typed in.
 - **Builds:**
   - GPS run tracking in the shell and `submitCardio` checks.
   - Reading activity from HealthKit / Health Connect.
-  - Camera rep counting with MediaPipe, served from Pages.
+  - Camera rep counting with MediaPipe, served with the site.
   - The proximity push-up fallback.
   - The cardio session and route "dungeon map" (SVG).
   - Rank-up trials through `submitTrial`.
@@ -221,7 +229,7 @@ The app is built one phase at a time. **Each phase ends with something that runs
 
 ### Phase 9: Launch
 - **Builds:**
-  - The prod Firebase and Cloudflare setup.
+  - The prod Firebase and hosting setup (Vercel Pro, or Cloudflare Pages, plus a domain).
   - A privacy policy that covers health, location and camera data.
   - Store listings: iOS paid at $1.99, Android free.
   - App Store review, with Sign in with Apple ready as the fallback if guideline 4.8 is raised.
@@ -243,15 +251,14 @@ The app is built one phase at a time. **Each phase ends with something that runs
   - Add `@tanstack/react-query` and `firebase`.
   - Reuse the Firebase client from `cravio-app/src/lib/firebase-client.ts` and the auth provider pattern from `pulse-app/src/providers/AuthProvider.tsx` (made client-only; no `firebase-admin` in the web app). Connect to the emulators when in dev.
 - `firebase init`: Firestore, Functions (ESM), Storage and the emulators. Hosting isn't needed.
-- **Cloudflare:**
-  - A Pages project serving `web/out` (`wrangler pages deploy`).
-  - `worker/`: the API proxy Worker. It checks for the App Check header, applies rate limits and forwards to the functions.
-  - Auth sign-in uses Google only, with the Pages domain added to Firebase Auth's authorised domains.
+- **Vercel:**
+  - Two projects serving `web/out`, uploaded by `pnpm deploy:web dev|prod`.
+  - Auth sign-in uses Google only, with the `*.vercel.app` domains added to Firebase Auth's authorised domains.
 - **Tests:** mocha for functions and Cypress for the web app, matching `pulse-app`'s `cypress` scripts.
 - **Shell:**
   - Write `shell.json`:
-    - `appName` "Solo Leveling: Arise", `applicationId` `in.byepo.sololeveling`
-    - `webUrl` `{prod, dev}` set to the Cloudflare Pages URLs
+    - `appName` "Solo Leveling: Arise", `applicationId` `io.github.wolfac.sololeveling` (personal, not the Byepo namespace)
+    - `webUrl` `{prod, dev}` set to the Vercel URLs
     - dark `colors`
   - Run `../flutter-web-shell/create-shell.sh --config shell.json --out shell`.
 
@@ -639,18 +646,17 @@ Every screen is built only from the `components/system/` set above.
 **Fixed costs:**
 - Apple Developer **$99/yr**, recovered by making the iOS app **paid at $1.99**; about 59 sales a year cover it.
 - Google Play **$25 once**; the Android app is free.
-- A domain on Cloudflare, about **$10/yr**.
+- A domain, about **$10/yr**, when the app launches. Not needed during development (`*.vercel.app`).
 
 **Monthly infrastructure cost (estimate)**
 | | 1k MAU | 10k MAU | 100k MAU |
 |---|---|---|---|
 | Firestore (reads, writes, storage) | $0 (free tier) | ~$3 | ~$45 |
 | Cloud Functions (calls + compute) | $0 | ~$2 | ~$25 |
-| Web hosting + bandwidth (Cloudflare Pages) | $0 | $0 | $0 |
-| Cloudflare Worker API proxy | $0 (free 100k req/day) | $0 | ~$5 (Workers Paid; 100k MAU is about 360k calls a day) |
+| Web hosting + bandwidth (Vercel Hobby in development; Pro or Cloudflare Pages at launch) | $0 | $0–20 | $20 |
 | Cloud Storage (GPS tracks, weigh-in photos) | $0 | ~$1 | ~$8 |
 | Push notifications (FCM), on-device rep counting, GPS, health data, Google sign-in, App Check (Play Integrity / App Attest) | $0 | $0 | $0 |
-| **Total with the cuts** | **≈ $0–1** | **≈ $6–10** | **≈ $85–95** |
+| **Total with the cuts** | **≈ $0–1** | **≈ $6–30** | **≈ $100–120** |
 | *Without the cuts (phone sign-in by SMS, Google Maps, model served from Firebase Hosting, raw leaderboard reads, no abuse limits)* | *~$30* | *~$300* | *~$3,000+* |
 
 **What makes it expensive, and the cheaper way to get the same experience:**
@@ -658,7 +664,7 @@ Every screen is built only from the `components/system/` set above.
 2. **Maps:** the route is drawn as a **stylised SVG "dungeon map"** from the encoded track. It costs $0 and fits the manhwa look better than map tiles. No Google Maps and no tile provider.
 3. **Rep counting on the phone:**
    - Rep counting runs entirely **on the phone** (MediaPipe), so it costs $0 per rep, and the camera image never leaves the device.
-   - It uses the *lite* model (about 5 MB), served from **Cloudflare Pages** with long cache headers.
+   - It uses the *lite* model (about 5 MB), served with the site with long cache headers.
    - A service worker caches it, so each user downloads it once.
 4. **Leaderboard: one document per view.**
    - The scheduled function `refreshLeaderboard` writes the **top 100 into one document every 10 minutes** (`leaderboard/global`, `leaderboard/country_{cc}`, `leaderboard/weekly`). Each page view is **1 read** instead of 100.
@@ -672,16 +678,11 @@ Every screen is built only from the `components/system/` set above.
     - v2 with **concurrency** (one instance serves many requests), 256 MB memory, minimum instances 0.
     - Region `asia-south1`, close to users.
 11. **Presence:** write only when the user's 5 km square changes, or every 30 minutes. A Firestore TTL policy deletes old entries.
-12. **Abuse protection: Cloudflare and App Check together.**
-    - **Cloudflare first:**
-      - WAF and bot protection on the domain.
-      - **Rate-limiting rules** on `api.<domain>`, for example 60 calls a minute per IP. The Worker also limits each uid, for example 10 a minute on `submit*` calls.
-      - Floods are stopped at Cloudflare, so they never reach Firebase billing.
-    - **Then App Check:** `enforceAppCheck: true` on every callable.
-      - In the app, tokens come natively (Play Integrity / App Attest) and are passed over the bridge.
-      - In a browser, they come from reCAPTCHA v3.
-      - A request without a valid token is rejected even when it skips Cloudflare and calls the function URL directly.
-    - **Budget alerts** at $10, $50 and $200, plus a Cloudflare usage alert.
+12. **Abuse protection without a proxy** (Decision 6):
+    - **App Check:** `enforceAppCheck: true` on every callable. In the app, tokens come natively (Play Integrity / App Attest) over the bridge; in a browser, from reCAPTCHA v3. A request without a valid token is rejected before the function runs.
+    - **`maxInstances`** on every function, a hard ceiling on what a flood can cost.
+    - **A per-uid rate limit** in memory in each instance, free because it keeps no database state.
+    - **Budget alerts** at $10, $50 and $200.
 13. **Art:** layered SVG/CSS avatars and auras instead of a hand-drawn illustration per stage. This saves a one-off cost of about $500–2,000 for commissioned art.
 
 ### 8. Verification
@@ -718,7 +719,7 @@ Every screen is built only from the `components/system/` set above.
 - Run `pnpm build` in `web/` to confirm the static export to `out/` succeeds (it fails if anything server-only slipped in).
 - `pnpm dev` with the Firebase emulators: play one full day in the browser (do the onboarding and check the BMI and plan shown, complete the 1 km walk quest, level up, allocate points, miss a day using a time-shifted `dailyReset`, clear the penalty).
 - Cypress test of that same flow.
-- **Shell:** run `flutter analyze && flutter test`, then `flutter run --flavor dev -t lib/main_dev.dart` on a real device against the dev Pages site. Check that:
-  - native Google sign-in signs the web app in, and the App Check token reaches the web app (a callable succeeds through `api.<domain>`; a call without the token is rejected)
+- **Shell:** run `flutter analyze && flutter test`, then `flutter run --flavor dev -t lib/main_dev.dart` on a real device against the dev Vercel site. Check that:
+  - native Google sign-in signs the web app in, and the App Check token reaches the web app (a callable succeeds; a call without the token is rejected)
   - the bridge handshake, haptics, step sync and the scheduled Penalty notification all work. Also do a real 1 km walk with the screen locked and compare the distance with a phone's built-in fitness app, and count 20 camera push-ups to check the counter is right.
 - **Build order:** see "Development phases" at the top. Each phase runs only the checks above that belong to the sections it builds.

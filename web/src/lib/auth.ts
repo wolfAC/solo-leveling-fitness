@@ -12,14 +12,20 @@ import {
 import { useEffect } from "react";
 
 import { firebase } from "@/lib/firebase";
+import { isNative } from "@/lib/native/bridge";
+import { nativeGoogleIdToken, nativeSignOut } from "@/lib/native/capabilities";
 
 export const authKey = ["auth", "user"] as const;
 
 // Google is the only sign-in method (docs/PLAN.md → Decisions). Inside the
-// Flutter shell Google blocks WebView OAuth, so the shell will sign in
-// natively and hand over an ID token via the bridge (step 3); until then the
-// popup flow covers the browser.
+// Flutter shell Google blocks WebView OAuth, so the shell signs in natively
+// and hands over an ID token via the bridge; browsers use the popup.
 export async function signInWithGoogle(): Promise<void> {
+  if (isNative()) {
+    const idToken = await nativeGoogleIdToken();
+    await signInWithCredential(firebase().auth, GoogleAuthProvider.credential(idToken));
+    return;
+  }
   await signInWithPopup(firebase().auth, new GoogleAuthProvider());
 }
 
@@ -59,6 +65,8 @@ export function setDevClockSkew(ms: number): void {
 }
 
 export async function signOutHunter(): Promise<void> {
+  // Also drop the shell's Google session, or the next sign-in skips the account picker.
+  nativeSignOut();
   await signOut(firebase().auth);
 }
 

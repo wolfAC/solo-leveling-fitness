@@ -2,11 +2,13 @@
 
 import { useEffect } from "react";
 
+import { haptic } from "@/lib/native/capabilities";
+
 /**
  * Eerie Penalty Zone drone made with Web Audio, so no sound files ship.
  * Browsers only allow audio after a tap, so callers turn it on from the
- * "Enter" button. Haptic pulses use navigator.vibrate where it exists; the
- * Flutter shell adds real haptics on iOS in phase 3.
+ * "Enter" button. Haptic pulses come from the shell in the app, and from
+ * navigator.vibrate in browsers that have it.
  */
 export function usePenaltyAmbience(on: boolean): void {
   useEffect(() => {
@@ -40,7 +42,7 @@ export function usePenaltyAmbience(on: boolean): void {
       ctx = null; // No Web Audio: stay silent.
     }
 
-    const buzz = () => navigator.vibrate?.([220, 120, 220]);
+    const buzz = () => haptic("penalty");
     buzz();
     const id = setInterval(buzz, 6_000);
 

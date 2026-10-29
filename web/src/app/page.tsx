@@ -15,6 +15,7 @@ import { devAdvanceDay, type PenaltyResult, type ProgressResult } from "@/lib/ap
 import { devClockSkew, setDevClockSkew, usingEmulators } from "@/lib/auth";
 import type { Hunter } from "@/lib/game";
 import { useQuest } from "@/lib/hunter";
+import { useQuestNotifications } from "@/lib/native/notifications";
 
 const QUEST_NAME = "Train to become a formidable combatant";
 
@@ -33,6 +34,7 @@ function Dashboard({ uid, hunter }: { uid: string; hunter: Hunter }) {
   const notices = useNoticeQueue();
   const fractionLeft = useFractionOfDayLeft(hunter.nextResetAt);
   useMissedPenaltyNotice(hunter, notices.push);
+  useQuestNotifications(hunter, quest.data);
 
   // Kept open once shown: submitting flips feedbackSubmitted, which would
   // otherwise unmount the check before its results are read.

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Written by create_shell.dart from shell.json "colors". -->
+    <!-- Status bar strip and splash background in dark mode. -->
+    <color name="app_background">#FF05070D</color>
+    <!-- Adaptive launcher icon background in dark mode. -->
+    <color name="launcher_icon_background">#FF05070D</color>
+</resources>

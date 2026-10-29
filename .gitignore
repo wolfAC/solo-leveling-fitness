@@ -5,3 +5,7 @@ node_modules/
 *-debug.log
 .env*
 !.env.example
+
+# Per-target Vercel staging (scripts/deploy-web.mjs)
+.vercel-deploy/
+.vercel/

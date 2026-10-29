@@ -1,6 +1,7 @@
 "use client";
 
 import { getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
+import { CustomProvider, initializeAppCheck, ReCaptchaV3Provider } from "firebase/app-check";
 import { connectAuthEmulator, getAuth, type Auth } from "firebase/auth";
 import {
   connectFirestoreEmulator,
@@ -12,6 +13,9 @@ import {
 } from "firebase/firestore";
 import { connectFunctionsEmulator, getFunctions, type Functions } from "firebase/functions";
 
+import { isNative } from "@/lib/native/bridge";
+import { nativeAppCheckToken } from "@/lib/native/capabilities";
+
 const config = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
   authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
@@ -21,6 +25,26 @@ const config = {
 };
 
 const useEmulators = process.env.NEXT_PUBLIC_USE_EMULATORS === "true";
+const recaptchaSiteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
+
+/**
+ * Every callable enforces App Check (docs/PLAN.md → Decision 6). The shell
+ * attests natively and hands tokens over the bridge; browsers use reCAPTCHA
+ * v3. The emulator skips it, and a build without a site key sends no token,
+ * so its calls are rejected.
+ */
+function appCheckProvider(): CustomProvider | ReCaptchaV3Provider | null {
+  if (useEmulators) return null;
+  if (isNative()) {
+    return new CustomProvider({
+      getToken: async () => {
+        const { token, expireTimeMillis } = await nativeAppCheckToken();
+        return { token, expireTimeMillis };
+      },
+    });
+  }
+  return recaptchaSiteKey ? new ReCaptchaV3Provider(recaptchaSiteKey) : null;
+}
 
 interface FirebaseClients {
   app: FirebaseApp;
@@ -43,6 +67,8 @@ export function firebase(): FirebaseClients {
   // connections, which may only be made once).
   const reused = getApps().length > 0;
   const app = reused ? getApp() : initializeApp(config);
+  const provider = reused ? null : appCheckProvider();
+  if (provider) initializeAppCheck(app, { provider, isTokenAutoRefreshEnabled: true });
   const auth = getAuth(app);
   // Persistent local cache keeps repeat screen visits off the read bill
   // (docs/COSTS.md → client caching).

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Written by create_shell.dart from shell.json "colors". -->
+    <!-- Status bar strip (MainActivity) and splash (LaunchTheme) background;
+         match the web app's background. Night value in values-night. -->
+    <color name="app_background">#FF05070D</color>
+    <!-- Adaptive launcher icon background; night value in values-night. -->
+    <color name="launcher_icon_background">#FF05070D</color>
+</resources>
