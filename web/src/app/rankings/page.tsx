@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { Avatar } from "@/components/hunter/Avatar";
 import { HunterGate } from "@/components/hunter/HunterGate";
 import { useNoticeQueue } from "@/components/hunter/NoticeQueue";
-import { Bar, NamePlate } from "@/components/system/parts";
+import { Bar, NamePlate, ScreenHeader } from "@/components/system/parts";
 import { Hl, SystemButton, SystemWindow } from "@/components/system/SystemWindow";
 import { devRefreshBoards, getMyRank, type BoardEntry } from "@/lib/api";
 import { usingEmulators } from "@/lib/auth";
@@ -58,10 +58,16 @@ function Rankings({ uid, hunter }: { uid: string; hunter: Hunter }) {
 
   return (
     <main className="flex flex-1 flex-col gap-6 px-4 py-6 pb-28">
-      <header className="mx-auto w-full max-w-[30rem] text-center">
-        <p className="text-[0.65rem] tracking-[0.4em] uppercase opacity-70">Hunter Association</p>
-        <h1 className="mt-1 text-2xl font-bold tracking-[0.2em] uppercase">Hunter rankings</h1>
-      </header>
+      <ScreenHeader
+        eyebrow="Hunter Association"
+        title="Hunter rankings"
+        tiles={[
+          { label: "Rank", value: hunter.rank, tone: "text-sys-gold" },
+          // Mirrors functions/src/program/ranking.ts → power().
+          { label: "Power", value: (Math.floor((hunter.ranked?.xp ?? 0) / 10) + (hunter.shadowPower ?? 0)).toLocaleString() },
+          { label: "Week XP", value: (hunter.ranked?.week.xp ?? 0).toLocaleString() },
+        ]}
+      />
 
       <div role="tablist" aria-label="Board" className="mx-auto flex w-full max-w-[30rem] gap-2">
         {(

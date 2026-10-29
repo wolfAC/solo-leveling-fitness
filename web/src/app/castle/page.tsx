@@ -5,7 +5,7 @@ import { ChallengeRunner } from "@/components/hunter/ChallengeRunner";
 import { HunterGate } from "@/components/hunter/HunterGate";
 import { useNoticeQueue } from "@/components/hunter/NoticeQueue";
 import { hiddenNotices } from "@/components/hunter/RewardNotices";
-import { GoldPanel } from "@/components/system/parts";
+import { Gauge, GoldPanel, ScreenHeader } from "@/components/system/parts";
 import { Hl, SystemWindow } from "@/components/system/SystemWindow";
 import type { ChallengeResult } from "@/lib/api";
 import { castleFloor, EXERCISE_NAME, GRADES, type Hunter } from "@/lib/game";
@@ -55,7 +55,18 @@ function Castle({ hunter }: { hunter: Hunter }) {
   return (
     <main className="flex flex-1 flex-col gap-6 px-4 py-6" data-era="monarch">
 
-      <GoldPanel title="Demon Castle">
+      <ScreenHeader
+        eyebrow="Regular quest"
+        title="Demon Castle"
+        accent="var(--rank-gold)"
+        tiles={[
+          { label: "Floor", value: `${castle.floor}/100`, tone: "text-rank-gold" },
+          { label: "Keys", value: keys },
+          { label: "Next boss", value: castle.floor >= 100 ? "—" : `F${Math.ceil((castle.floor + 1) / 10) * 10}`, tone: "text-[#ff8a5c]" },
+        ]}
+      />
+
+      <GoldPanel title="Next floor">
         {!canEnter ? (
           <p>[The gate is sealed. A Demon Castle Key from a Blessed Random Box opens it.]</p>
         ) : castle.floor >= 100 ? (
@@ -67,6 +78,7 @@ function Castle({ hunter }: { hunter: Hunter }) {
               <br />
               Climb the Demon Castle! ({castle.floor}/100)]
             </p>
+            <Gauge value={castle.floor / 100} label="Floors cleared" color="var(--rank-gold)" />
             <p className="opacity-90">{castle.unlocked ? `Highest floor cleared: ${castle.floor}.` : "Entering uses your Demon Castle Key."}</p>
             <div className="border-t border-rank-gold/40 pt-3">
               <p>Floor {next.floor} requirements:</p>

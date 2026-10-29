@@ -8,7 +8,7 @@ import { ChallengeRunner } from "@/components/hunter/ChallengeRunner";
 import { HunterGate } from "@/components/hunter/HunterGate";
 import { useNoticeQueue } from "@/components/hunter/NoticeQueue";
 import { hiddenNotices } from "@/components/hunter/RewardNotices";
-import { Bar } from "@/components/system/parts";
+import { Bar, ScreenHeader } from "@/components/system/parts";
 import { Hl, Rule, SystemButton, SystemWindow } from "@/components/system/SystemWindow";
 import { arise, claimRaid, startRaid, upgradeShadow, type AriseResult, type ChallengeResult } from "@/lib/api";
 import { formatDuration } from "@/lib/geo/route";
@@ -42,9 +42,16 @@ function Army({ uid, hunter }: { uid: string; hunter: Hunter }) {
 
   return (
     <main className="flex flex-1 flex-col gap-6 px-4 py-6" data-era="monarch">
-      <p className="mx-auto text-xs tracking-widest uppercase opacity-85">
-        Gold <span className="text-sys-gold">{wallet.gold}</span> · Essence <span className="text-sys-purple">{wallet.essence}</span>
-      </p>
+      <ScreenHeader
+        eyebrow="Shadow monarch"
+        title="Shadow army"
+        sub={`${shadows.length} shadow${shadows.length === 1 ? "" : "s"} · ${raids.length} on raids`}
+        tiles={[
+          { label: "Gold", value: wallet.gold.toLocaleString(), tone: "text-sys-gold" },
+          { label: "Essence", value: wallet.essence, tone: "text-sys-purple" },
+          { label: "Power", value: shadows.reduce((sum, s) => sum + s.power, 0) },
+        ]}
+      />
 
       <Bosses hunter={hunter} onNotice={notices.push} />
       <Shadows shadows={shadows} essence={wallet.essence} />
@@ -137,7 +144,7 @@ function Shadows({ shadows, essence }: { shadows: Shadow[]; essence: number }) {
   });
 
   return (
-    <SystemWindow title="Shadow army" icon="none">
+    <SystemWindow title="Soldiers" icon="none">
       {shadows.length === 0 ? (
         <p className="text-[0.85em] opacity-80">[No shadows yet. Defeat a boss and extract it.]</p>
       ) : (
@@ -253,20 +260,37 @@ function Raids({
         <div className="space-y-4 text-left">
           <fieldset>
             <legend className="mb-2 text-[0.8em] text-sys-green">Gate</legend>
-            <div className="space-y-1.5" role="radiogroup" aria-label="Gate">
-              {DUNGEONS.map((d) => (
-                <Bar
-                  key={d.id}
-                  icon={<GateGlyph />}
-                  label={d.label}
-                  sub={`${d.hours} h · needs ${d.minPower} power`}
-                  value={`${d.gold[0]}–${d.gold[1]} G`}
-                  state={d.id === dungeonId ? "selected" : power >= d.minPower ? "normal" : "locked"}
-                  onClick={() => setDungeonId(d.id)}
-                />
-              ))}
+            {/* Gates as a 3 × 2 grid of tiles: rank letter, hours and gold. */}
+            <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Gate">
+              {DUNGEONS.map((d) => {
+                const selected = d.id === dungeonId;
+                const reachable = power >= d.minPower;
+                return (
+                  <button
+                    key={d.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    aria-label={`${d.label}, ${d.hours} hours, needs ${d.minPower} power, ${d.gold[0]} to ${d.gold[1]} gold`}
+                    onClick={() => setDungeonId(d.id)}
+                    className={`flex min-h-24 cursor-pointer flex-col items-center justify-center gap-0.5 border px-1 py-2 text-center transition-colors ${
+                      selected
+                        ? "border-[#9fe6ff] bg-[var(--bar-selected)] shadow-[0_0_10px_rgb(95_208_240/0.45)]"
+                        : reachable
+                          ? "border-[var(--bar-rim)] bg-[var(--bar-fill)] hover:bg-white/5"
+                          : "border-white/10 bg-white/[0.03] text-white/45"
+                    }`}
+                  >
+                    <GateGlyph />
+                    <span className="text-lg font-semibold leading-none">{d.label.split("-")[0]}</span>
+                    <span className="text-[0.62rem] tracking-wider opacity-80">{d.hours} h · {d.minPower}+ pw</span>
+                    <span className="font-mono text-[0.65rem] text-sys-gold">
+                      {d.gold[0]}–{d.gold[1]} G
+                    </span>
+                  </button>
+                );
+              })}
             </div>
-
           </fieldset>
           <fieldset>
             <legend className="mb-2 text-[0.8em] text-sys-green">Shadows</legend>

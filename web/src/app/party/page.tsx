@@ -8,6 +8,7 @@ import { CardioSession } from "@/components/hunter/CardioSession";
 import { HunterGate } from "@/components/hunter/HunterGate";
 import { useNoticeQueue } from "@/components/hunter/NoticeQueue";
 import { hiddenNotices } from "@/components/hunter/RewardNotices";
+import { ScreenHeader } from "@/components/system/parts";
 import { Hl, Rule, SystemButton, SystemWindow } from "@/components/system/SystemWindow";
 import { leaveParty, setPartyGoal, submitPartyRun, type PartyRunResult, type TrackInput } from "@/lib/api";
 import { EXERCISE_NAME, type ChallengeExercise, type Hunter, type Party } from "@/lib/game";
@@ -33,7 +34,7 @@ function PartyView({ uid, hunter }: { uid: string; hunter: Hunter }) {
   if (!hunter.partyId || party.data === null) {
     return (
       <Page>
-        <SystemWindow title="Party">
+        <SystemWindow title="Notice">
           <p>[You are not in a party.]</p>
           <p className="mt-2 text-[0.85em]">[Invite a hunter from the Nearby list to form one. Parties hold up to 4.]</p>
           <div className="mt-5 flex justify-center">
@@ -50,7 +51,7 @@ function PartyView({ uid, hunter }: { uid: string; hunter: Hunter }) {
 
   return (
     <Page>
-      <SystemWindow title="Party" icon="none">
+      <SystemWindow title="Members" icon="none">
         <ul className="space-y-2 text-left">
           {p.members.map((m) => (
             <li key={m} className="flex justify-between gap-3">
@@ -81,6 +82,7 @@ function PartyView({ uid, hunter }: { uid: string; hunter: Hunter }) {
 function Page({ children }: { children: React.ReactNode }) {
   return (
     <main className="flex flex-1 flex-col gap-6 px-4 py-6">
+      <ScreenHeader eyebrow="Co-op" title="Party" sub="Up to 4 hunters · party runs earn +50% XP" />
       {children}
     </main>
   );

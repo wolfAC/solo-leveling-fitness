@@ -225,3 +225,68 @@ export function MenuGrid({ items }: { items: { href: string; label: string; icon
     </ul>
   );
 }
+
+/**
+ * Screen header, matching the home screen's status plate: a small cyan
+ * eyebrow, the screen name, an optional line under it and quick stat tiles.
+ */
+export function ScreenHeader({
+  eyebrow,
+  title,
+  sub,
+  tiles,
+  accent = "var(--sys-line-peak)",
+}: {
+  eyebrow: string;
+  title: string;
+  /** Eyebrow colour; the Demon Castle uses gold. */
+  accent?: string;
+  sub?: ReactNode;
+  tiles?: { label: string; value: ReactNode; tone?: string }[];
+}) {
+  return (
+    <header className="mx-auto w-full max-w-[30rem] pt-[max(0.5rem,env(safe-area-inset-top))] uppercase">
+      <p className="text-[0.65rem] tracking-[0.25em]" style={{ color: accent }}>
+        {eyebrow}
+      </p>
+      <h1 className="mt-0.5 text-2xl font-semibold tracking-wide" style={{ textShadow: "0 0 10px rgb(94 203 250 / 0.35)" }}>
+        {title}
+      </h1>
+      {sub && <p className="mt-1 text-[0.72rem] tracking-wider opacity-75">{sub}</p>}
+      {tiles && tiles.length > 0 && (
+        <dl className="mt-4 grid gap-2 text-center" style={{ gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))` }}>
+          {tiles.map((t) => (
+            <StatTile key={t.label} {...t} />
+          ))}
+        </dl>
+      )}
+    </header>
+  );
+}
+
+/** Small boxed stat: label above, mono value below (inside a <dl>). */
+export function StatTile({ label, value, tone }: { label: string; value: ReactNode; tone?: string }) {
+  return (
+    <div className="border border-[var(--bar-rim)] bg-[var(--bar-fill)] px-2 py-2">
+      <dt className="truncate text-[0.6rem] tracking-[0.2em] opacity-70">{label}</dt>
+      <dd className={`mt-0.5 truncate font-mono text-sm font-semibold ${tone ?? ""}`}>{value}</dd>
+    </div>
+  );
+}
+
+/** Thin glowing progress line, 0–1, with an accessible label. */
+export function Gauge({ value, label, color = "var(--sys-line-peak)", className = "" }: { value: number; label: string; color?: string; className?: string }) {
+  const v = Math.min(1, Math.max(0, value));
+  return (
+    <div
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(v * 100)}
+      className={`h-1.5 bg-white/10 ${className}`}
+    >
+      <div className="h-full transition-[width] duration-700" style={{ width: `${v * 100}%`, background: color, boxShadow: `0 0 6px ${color}` }} />
+    </div>
+  );
+}

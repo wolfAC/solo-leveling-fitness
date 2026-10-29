@@ -1,5 +1,6 @@
 "use client";
 
+import { StatTile } from "@/components/system/parts";
 import type { Hunter } from "@/lib/game";
 import { useNow } from "@/lib/useNow";
 
@@ -78,19 +79,11 @@ export function HunterHeader({ hunter }: { hunter: Hunter }) {
       </div>
 
       <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
-        <Stat label="Streak" value={`${hunter.streak}d`} tone={hunter.streak > 0 ? "text-sys-gold" : undefined} />
-        <Stat label="Gold" value={(hunter.wallet?.gold ?? 0).toLocaleString()} />
-        <Stat label="Reset in" value={resetIn(hunter.nextResetAt - now)} />
+        <StatTile label="Streak" value={`${hunter.streak}d`} tone={hunter.streak > 0 ? "text-sys-gold" : undefined} />
+        <StatTile label="Gold" value={(hunter.wallet?.gold ?? 0).toLocaleString()} />
+        <StatTile label="Reset in" value={resetIn(hunter.nextResetAt - now)} />
       </dl>
     </header>
   );
 }
 
-function Stat({ label, value, tone }: { label: string; value: string; tone?: string }) {
-  return (
-    <div className="border border-[var(--bar-rim)] bg-[var(--bar-fill)] px-2 py-2">
-      <dt className="text-[0.6rem] tracking-[0.2em] opacity-70">{label}</dt>
-      <dd className={`mt-0.5 font-mono text-sm font-semibold ${tone ?? ""}`}>{value}</dd>
-    </div>
-  );
-}

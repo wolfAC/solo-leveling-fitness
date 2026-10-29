@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Avatar, AVATAR_STAGE_NAMES, avatarStage } from "@/components/hunter/Avatar";
 import { HunterGate } from "@/components/hunter/HunterGate";
 import { WeightHistory } from "@/components/hunter/WeightHistory";
+import { Gauge, ScreenHeader } from "@/components/system/parts";
 import { Hl, Rule, SystemButton, SystemWindow } from "@/components/system/SystemWindow";
 import { logWeighIn, setCountry, type WeighInResult } from "@/lib/api";
 import { BMI_LABEL, CARDIO_PHASE_NAMES, countryName, TRIALS, weighInDue, type Hunter } from "@/lib/game";
@@ -27,6 +28,15 @@ function Program({ uid, hunter }: { uid: string; hunter: Hunter }) {
 
   return (
     <main className="flex flex-1 flex-col gap-6 px-4 py-6">
+      <ScreenHeader
+        eyebrow="Hunter"
+        title="Program"
+        tiles={[
+          { label: "Phase", value: `${phase} · ${CARDIO_PHASE_NAMES[phase]}` },
+          { label: "Weight", value: `${hunter.profile.weightKg} kg` },
+          { label: "BMI", value: hunter.profile.bmi },
+        ]}
+      />
 
       <SystemWindow title="Hunter" icon="none">
         <Avatar hunter={hunter} className="mx-auto w-40" />
@@ -36,16 +46,35 @@ function Program({ uid, hunter }: { uid: string; hunter: Hunter }) {
       </SystemWindow>
 
       <SystemWindow title="Program" icon="none">
-        <ol className="space-y-1.5 text-left text-[0.85em]">
-          {Object.entries(CARDIO_PHASE_NAMES).map(([n, name]) => {
+        {/* The walk → run ladder as a stepper: done, current, locked. */}
+        <ol className="text-left text-[0.85em]">
+          {Object.entries(CARDIO_PHASE_NAMES).map(([n, name], i, all) => {
             const p = Number(n);
+            const state = p < phase ? "done" : p === phase ? "current" : "locked";
             return (
-              <li
-                key={n}
-                className={p === phase ? "text-sys-green" : p < phase ? "opacity-60" : "opacity-40"}
-                aria-current={p === phase ? "step" : undefined}
-              >
-                {p < phase ? "✓" : p === phase ? "▶" : "·"} Phase {n}: {name}
+              <li key={n} className="relative flex items-center gap-3 py-1.5" aria-current={state === "current" ? "step" : undefined}>
+                {i < all.length - 1 && (
+                  <span
+                    aria-hidden="true"
+                    className={`absolute left-[0.6875rem] top-[calc(50%+0.75rem)] h-[calc(100%-1.5rem)] w-px ${p < phase ? "bg-[var(--sys-line-peak)]" : "bg-white/15"}`}
+                  />
+                )}
+                <span
+                  aria-hidden="true"
+                  className={`grid size-6 shrink-0 place-items-center rotate-45 border text-[0.6rem] ${
+                    state === "done"
+                      ? "border-[var(--sys-line-peak)] bg-[var(--sys-line-peak)]/25"
+                      : state === "current"
+                        ? "border-sys-green bg-sys-green/20 shadow-[0_0_10px_var(--sys-green)]"
+                        : "border-white/20"
+                  }`}
+                >
+                  <span className="-rotate-45">{state === "done" ? "✓" : p}</span>
+                </span>
+                <span className={state === "current" ? "text-sys-green" : state === "done" ? "opacity-75" : "opacity-40"}>
+                  Phase {n}: {name}
+                </span>
+                {state === "current" && <span className="ml-auto text-[0.75em] tracking-wider text-sys-green">Now</span>}
               </li>
             );
           })}
@@ -54,16 +83,7 @@ function Program({ uid, hunter }: { uid: string; hunter: Hunter }) {
           <>
             <Rule className="my-4" />
             <p className="text-[0.8em]">Next trial: {trial.label}</p>
-            <div
-              className="mt-2 h-1.5 bg-white/10"
-              role="progressbar"
-              aria-label="Days trained toward the trial"
-              aria-valuenow={days}
-              aria-valuemin={0}
-              aria-valuemax={10}
-            >
-              <div className="h-full bg-[var(--win-rule-peak)]" style={{ width: `${days * 10}%` }} />
-            </div>
+            <Gauge value={days / 10} label="Days trained toward the trial" className="mt-2" />
             <p className="mt-1 text-[0.7em] opacity-75">{days} / 10 days trained in this phase</p>
           </>
         )}

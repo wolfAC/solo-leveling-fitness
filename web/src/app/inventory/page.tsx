@@ -7,7 +7,7 @@ import { EquipmentIcon } from "@/components/hunter/EquipmentIcon";
 import { HunterGate } from "@/components/hunter/HunterGate";
 import { useNoticeQueue } from "@/components/hunter/NoticeQueue";
 import { Vault } from "@/components/hunter/Vault";
-import { Bar, Slot } from "@/components/system/parts";
+import { Bar, ScreenHeader, Slot } from "@/components/system/parts";
 import { Hl, SystemButton, SystemWindow } from "@/components/system/SystemWindow";
 import { rarityGlow } from "@/components/system/windows";
 import { updateOwnedEquipment } from "@/lib/api";
@@ -43,6 +43,15 @@ function Inventory({ hunter }: { hunter: Hunter }) {
 
   return (
     <main className="flex flex-1 flex-col gap-6 px-4 py-6">
+      <ScreenHeader
+        eyebrow="Player"
+        title="Inventory"
+        tiles={[
+          { label: "Boxes", value: (hunter.boxes?.random ?? 0) + (hunter.boxes?.blessed ?? 0), tone: "text-sys-purple" },
+          { label: "Unlocked", value: `${ALL_EQUIPMENT.filter((e) => hunter.level >= e.unlockLevel).length}/${ALL_EQUIPMENT.length}` },
+          { label: "Gold", value: (hunter.wallet?.gold ?? 0).toLocaleString(), tone: "text-sys-gold" },
+        ]}
+      />
 
       <Vault hunter={hunter} onNotice={notices.push} />
 

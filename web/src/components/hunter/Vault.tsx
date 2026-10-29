@@ -96,7 +96,7 @@ export function Vault({ hunter, onNotice }: { hunter: Hunter; onNotice: (...n: R
         <li>
           <Bar label="Elixir of Life" value={`×${items.elixirs}`} state={items.elixirs > 0 ? "normal" : "locked"}>
             {items.elixirs > 0 && (
-              <div className="flex flex-wrap gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 <SystemButton small disabled={busy} onClick={() => drink.mutate("streak")}>
                   Protect streak
                 </SystemButton>

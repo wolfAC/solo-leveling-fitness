@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { HunterGate } from "@/components/hunter/HunterGate";
+import { ScreenHeader } from "@/components/system/parts";
 import { Hl, Rule, SystemButton, SystemWindow } from "@/components/system/SystemWindow";
 import {
   blockHunter,
@@ -63,7 +64,7 @@ function Nearby({ uid, hunter }: { uid: string; hunter: Hunter }) {
   if (!hunter.nearbyEnabled) {
     return (
       <Page>
-        <SystemWindow title="Nearby hunters">
+        <SystemWindow title="Notice">
           <p>[Find hunters training near you and form a party.]</p>
           <ul className="mt-4 space-y-1.5 text-left text-[0.8em] normal-case opacity-90">
             <li>· Only a rough area is stored: a square about 5 km wide. Never your exact location.</li>
@@ -97,6 +98,7 @@ function Nearby({ uid, hunter }: { uid: string; hunter: Hunter }) {
 function Page({ children }: { children: React.ReactNode }) {
   return (
     <main className="flex flex-1 flex-col gap-6 px-4 py-6">
+      <ScreenHeader eyebrow="Co-op" title="Nearby hunters" sub="Opt-in · adults only · never your exact location" />
       {children}
     </main>
   );
@@ -125,7 +127,7 @@ function HunterList({
   );
 
   return (
-    <SystemWindow title="Nearby hunters" icon="none">
+    <SystemWindow title="Scan" icon="none">
       <div className="mb-4 flex justify-center gap-2" role="group" aria-label="Filter">
         {(
           [

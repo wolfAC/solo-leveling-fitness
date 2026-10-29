@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { HunterGate } from "@/components/hunter/HunterGate";
-import { Bar } from "@/components/system/parts";
+import { Bar, ScreenHeader } from "@/components/system/parts";
 import { Hl, SystemButton, SystemWindow } from "@/components/system/SystemWindow";
 import { deleteAccount } from "@/lib/api";
 import { signOutHunter } from "@/lib/auth";
@@ -29,7 +29,8 @@ function Settings({ user, hunter }: { user: User; hunter: Hunter }) {
 
   return (
     <main className="flex flex-1 flex-col gap-6 px-4 py-6">
-      <SystemWindow title="Settings" icon="none">
+      <ScreenHeader eyebrow="System" title="Settings" />
+      <SystemWindow title="Account" icon="none">
         <div className="space-y-2 text-left">
           <Bar label={hunter.displayName} sub={`Signed in with ${provider}${user.email ? ` · ${user.email}` : ""}`} />
           <Bar label="Privacy policy" value="›" onClick={() => router.push("/privacy/")} />
