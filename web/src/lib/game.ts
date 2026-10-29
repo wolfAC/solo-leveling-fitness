@@ -34,6 +34,31 @@ export interface Hunter {
   lastPenalty: { result: "cleared" | "failed"; xpLost: number; at: number } | null;
   safetyStop: { reason: "red-flag" | "repeated-pain"; chipIds: string[]; date: string } | null;
   suggestedGear: string[];
+  lastTrialDate?: string | null;
+  lastTrial?: { phase: number; passed: boolean; reason: string | null; at: number } | null;
+}
+
+/**
+ * Rank-up Trials, mirrored from functions/src/program/trials.ts for display;
+ * the server decides who may attempt one and whether it passed.
+ */
+export const TRIALS: Record<number, { label: string; distanceKm: number }> = {
+  1: { label: "Walk 2 km in under 25 minutes", distanceKm: 2 },
+  2: { label: "Walk or jog 3 km in under 33 minutes", distanceKm: 3 },
+  3: { label: "Jog 1 km without stopping", distanceKm: 1 },
+  4: { label: "Jog 5 km", distanceKm: 5 },
+  5: { label: "Run 5 km in under 30 minutes", distanceKm: 5 },
+  6: { label: "Run 10 km", distanceKm: 10 },
+};
+const PHASE_MIN_LEVEL: Record<number, number> = { 2: 6, 3: 11, 4: 21, 5: 36, 6: 51, 7: 71 };
+const TRIAL_MIN_DAYS = 10;
+
+/** Whether the trial out of the current phase is open today. */
+export function trialOpen(h: Hunter): boolean {
+  const phase = h.program.phase;
+  if (!TRIALS[phase]) return false;
+  if (h.program.lowImpact && phase >= 2) return false;
+  return h.level >= PHASE_MIN_LEVEL[phase + 1] && h.trainedDaysInPhase >= TRIAL_MIN_DAYS && h.lastTrialDate !== h.currentQuestDate;
 }
 
 export interface PenaltyState {
@@ -44,6 +69,19 @@ export interface PenaltyState {
   endsAt: number | null;
 }
 
+export type Verification = "manual" | "sensor" | "camera" | "gps";
+export type PaceClass = "walk" | "brisk-walk" | "jog" | "run";
+
+export interface RunRecord {
+  distanceKm: number;
+  movingSeconds: number;
+  paceSecPerKm: number;
+  paceClass: PaceClass;
+  /** Encoded polyline for the dungeon map. */
+  route: string;
+  at: number;
+}
+
 export interface QuestTask {
   id: string;
   kind: "cardio" | "strength";
@@ -51,6 +89,9 @@ export interface QuestTask {
   target: number;
   unit: "reps" | "km";
   done: number;
+  verifiedDone?: number;
+  verification: Verification;
+  runs?: RunRecord[];
   completedAt: number | null;
 }
 

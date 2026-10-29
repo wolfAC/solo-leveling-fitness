@@ -3,6 +3,7 @@ import type { Rank } from "../program/leveling.js";
 import type { SafetyStop } from "../program/feedbackRules.js";
 import type { PenaltyTask } from "../program/penalty.js";
 import type { Activity, ProgramState, QuestAdjustments, QuestTask } from "../program/progression.js";
+import type { PaceClass } from "../program/gps.js";
 import type { FirstTimeKey, Verification } from "../program/rewards.js";
 
 export type StatName = "strength" | "agility" | "sense" | "vitality" | "intelligence";
@@ -63,12 +64,31 @@ export interface HunterDoc {
   };
   program: ProgramState;
   ownedEquipment: string[];
+  /** Local date of the last Rank-up Trial attempt: one attempt a day. */
+  lastTrialDate?: string | null;
+  lastTrial?: { phase: number; passed: boolean; reason: string | null; at: number } | null;
 }
 
 export interface QuestTaskState extends QuestTask {
   done: number;
+  /** The part of `done` that came from camera, sensor or GPS reports. */
+  verifiedDone?: number;
   completedAt: number | null;
+  /** "manual" until verified reports cover the target. */
   verification: Verification;
+  /** Cardio sessions logged with GPS, for the dungeon map. */
+  runs?: RunRecord[];
+}
+
+/** One GPS-checked session (docs/PLAN.md → §3a). */
+export interface RunRecord {
+  distanceKm: number;
+  movingSeconds: number;
+  paceSecPerKm: number;
+  paceClass: PaceClass;
+  /** Encoded polyline, at most 300 points. */
+  route: string;
+  at: number;
 }
 
 export interface PenaltyState {

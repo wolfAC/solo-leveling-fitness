@@ -2,6 +2,22 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Counts your push-ups, squats and sit-ups on this phone. Video never leaves the device.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Tracks the route of your walks and runs so the distance can be verified.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Keeps tracking your run while the screen is locked.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Reads your step count during a run to confirm it was done on foot.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>This app does not write to Health.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>Counts steps during a run to confirm it was done on foot.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

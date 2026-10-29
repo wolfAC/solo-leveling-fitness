@@ -37,11 +37,16 @@ void main() {
       isNull,
     );
     expect(check(web(BridgeEventType.cancelNotification, {'id': 'penalty-ending'})), isNull);
+    expect(check(web(BridgeEventType.runTrackStart, {})), isNull);
+    expect(check(web(BridgeEventType.runTrackStop, {'requestId': 'r4'})), isNull);
+    expect(check(web(BridgeEventType.proximityCountStart, {})), isNull);
+    expect(check(web(BridgeEventType.proximityCountStop, {})), isNull);
   });
 
   test('rejects requests missing their fields', () {
     expect(check(web(BridgeEventType.authGoogleRequest, {})), BridgeRejectionReason.malformedPayload);
     expect(check(web(BridgeEventType.haptic, {'pattern': ''})), BridgeRejectionReason.malformedPayload);
+    expect(check(web(BridgeEventType.runTrackStop, {})), BridgeRejectionReason.malformedPayload);
     expect(
       check(web(BridgeEventType.scheduleNotification, {'id': 'x', 'title': 't', 'body': 'b'})),
       BridgeRejectionReason.malformedPayload,

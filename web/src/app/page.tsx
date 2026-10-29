@@ -8,6 +8,7 @@ import { HunterHeader } from "@/components/hunter/HunterHeader";
 import { useNoticeQueue } from "@/components/hunter/NoticeQueue";
 import { PenaltyZone } from "@/components/hunter/PenaltyZone";
 import { QuestLogger } from "@/components/hunter/QuestLogger";
+import { RankUpTrial, TrialResultNotice } from "@/components/hunter/RankUpTrial";
 import { StatusCheck } from "@/components/hunter/StatusCheck";
 import { Hl, SystemButton, SystemWindow } from "@/components/system/SystemWindow";
 import { DailyQuestWindow, LevelUpWindow } from "@/components/system/windows";
@@ -134,6 +135,7 @@ function Dashboard({ uid, hunter }: { uid: string; hunter: Hunter }) {
               [Awakening week · day {quest.data.awakeningDay} of 7 · XP ×3]
             </p>
           )}
+          <RankUpTrial hunter={hunter} onResult={(r) => notices.push(<TrialResultNotice result={r} />)} />
           {quest.data.status === "active" && <QuestLogger quest={quest.data} onResult={onResult} />}
           {checkOpen && <StatusCheck quest={quest.data} />}
           {quest.data.status === "completed" && !checkOpen && (

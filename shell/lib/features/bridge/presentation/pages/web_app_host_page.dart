@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../../../../core/bridge/bridge_service.dart';
 import '../../../../core/bridge/web_navigation_policy.dart';
@@ -39,6 +40,24 @@ class _WebAppHostPageState extends State<WebAppHostPage> {
     di.sl<BridgeService>().attachController(
       controller,
       originPolicy: _navPolicy,
+    );
+  }
+
+  // Camera rep counting (docs/PLAN.md → §3a): the app's own page may use the
+  // camera, nothing else. The OS permission is requested first, since the
+  // WebView can only pass on what the app itself holds.
+  Future<PermissionResponse> _onPermissionRequest(
+    InAppWebViewController controller,
+    PermissionRequest request,
+  ) async {
+    final cameraOnly = request.resources.every((r) => r == PermissionResourceType.CAMERA);
+    if (!_navPolicy.isAppOrigin(request.origin) || !cameraOnly) {
+      return PermissionResponse(resources: request.resources, action: PermissionResponseAction.DENY);
+    }
+    final granted = await Permission.camera.request().isGranted;
+    return PermissionResponse(
+      resources: request.resources,
+      action: granted ? PermissionResponseAction.GRANT : PermissionResponseAction.DENY,
     );
   }
 
@@ -147,6 +166,9 @@ class _WebAppHostPageState extends State<WebAppHostPage> {
                         // The web app checks for this marker to use the bridge
                         // (web/src/lib/native/bridge.ts → isNative).
                         applicationNameForUserAgent: 'SoloLevelingShell',
+                        // Camera rep counting plays the camera inline (§3a).
+                        mediaPlaybackRequiresUserGesture: false,
+                        allowsInlineMediaPlayback: true,
                         isInspectable:
                         config.environment == Environment.dev && kDebugMode,
 
@@ -166,6 +188,7 @@ class _WebAppHostPageState extends State<WebAppHostPage> {
                       // main-frame pages — [WebNavigationPolicy] cancels the rest.
                       allowsBackForwardNavigationGestures: true,
                       ),
+                      onPermissionRequest: _onPermissionRequest,
                       shouldOverrideUrlLoading: (controller, navigationAction) async {
                         // Lock the WebView to the app's own origin (derived from
                         // `webUrl`) — the one JS realm that ever holds a valid

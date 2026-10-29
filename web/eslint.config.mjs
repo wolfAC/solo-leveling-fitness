@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Copied MediaPipe runtime (scripts/pose-assets.mjs).
+    "public/mediapipe/**",
   ]),
 ]);
 

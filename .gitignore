@@ -9,3 +9,6 @@ node_modules/
 # Per-target Vercel staging (scripts/deploy-web.mjs)
 .vercel-deploy/
 .vercel/
+
+# MediaPipe pose files (scripts/pose-assets.mjs)
+web/public/mediapipe/

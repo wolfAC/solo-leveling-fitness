@@ -3,11 +3,13 @@ import { HttpsError } from "firebase-functions/v2/https";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 
 import { completeAwakening as awaken } from "./hunters/awakening.js";
+import { submitCardio as logCardio } from "./hunters/cardio.js";
 import { submitFeedback as checkStatus, trackGearClick as logGearClick } from "./hunters/feedback.js";
 import { enterPenaltyZone as enterZone, expirePenalties, submitPenaltyProgress as logPenalty } from "./hunters/penalty.js";
 import { submitQuestProgress as logProgress } from "./hunters/progress.js";
 import { resetHunter, runDailyReset } from "./hunters/reset.js";
 import { allocateStats as allocate } from "./hunters/stats.js";
+import { submitTrial as attemptTrial } from "./hunters/trial.js";
 import { adminDb } from "./lib/admin.js";
 import { signedInCall } from "./lib/callable.js";
 import { advanceClock, isEmulator, serverNow } from "./lib/clock.js";
@@ -30,6 +32,16 @@ export const completeAwakening = signedInCall("completeAwakening", async (uid, r
 export const submitQuestProgress = signedInCall("submitQuestProgress", async (uid, request) => {
   const db = adminDb();
   return logProgress(db, uid, request.data, await serverNow(db));
+});
+
+export const submitCardio = signedInCall("submitCardio", async (uid, request) => {
+  const db = adminDb();
+  return logCardio(db, uid, request.data, await serverNow(db));
+});
+
+export const submitTrial = signedInCall("submitTrial", async (uid, request) => {
+  const db = adminDb();
+  return attemptTrial(db, uid, request.data, await serverNow(db));
 });
 
 export const allocateStats = signedInCall("allocateStats", async (uid, request) => allocate(adminDb(), uid, request.data));

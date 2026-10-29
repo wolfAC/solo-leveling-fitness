@@ -221,6 +221,22 @@ class BridgeEventType {
   /// Web→native `{id}`.
   static const cancelNotification = 'CANCEL_NOTIFICATION';
 
+  /// Web→native, no reply: start GPS tracking for a run (§3a). The shell
+  /// streams `RUN_TRACK_TICK {distanceM, elapsedSec, paceSecPerKm}`.
+  static const runTrackStart = 'RUN_TRACK_START';
+  static const runTrackTick = 'RUN_TRACK_TICK';
+
+  /// Web→native `{requestId}` →
+  /// `RUN_TRACK_RESULT {requestId, points, steps, mockedCount}`.
+  static const runTrackStop = 'RUN_TRACK_STOP';
+  static const runTrackResult = 'RUN_TRACK_RESULT';
+
+  /// Web→native: count push-ups with the proximity sensor; the shell sends
+  /// `PROXIMITY_REP {at}` for each one.
+  static const proximityCountStart = 'PROXIMITY_COUNT_START';
+  static const proximityCountStop = 'PROXIMITY_COUNT_STOP';
+  static const proximityRep = 'PROXIMITY_REP';
+
   /// Every type this bridge recognizes. `BridgeMessageContract` rejects
   /// anything not in this set.
   static const Set<String> known = {
@@ -243,6 +259,13 @@ class BridgeEventType {
     haptic,
     scheduleNotification,
     cancelNotification,
+    runTrackStart,
+    runTrackTick,
+    runTrackStop,
+    runTrackResult,
+    proximityCountStart,
+    proximityCountStop,
+    proximityRep,
   };
 }
 

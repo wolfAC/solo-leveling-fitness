@@ -8,9 +8,11 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import android.widget.FrameLayout
 import androidx.core.content.ContextCompat
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 
-class MainActivity : FlutterActivity() {
+// FlutterFragmentActivity: the health plugin's Health Connect permission
+// request needs a FragmentActivity.
+class MainActivity : FlutterFragmentActivity() {
 
     private lateinit var statusBarBackground: View
 

@@ -3,7 +3,7 @@
 import { httpsCallable } from "firebase/functions";
 
 import { firebase } from "@/lib/firebase";
-import type { Activity, BmiBand, PenaltyState, Rank, StatName } from "@/lib/game";
+import type { Activity, BmiBand, PaceClass, PenaltyState, Rank, StatName, Verification } from "@/lib/game";
 
 function call<In, Out>(name: string) {
   return async (data: In): Promise<Out> => (await httpsCallable<In, Out>(firebase().functions, name)(data)).data;
@@ -38,11 +38,48 @@ export interface ProgressResult {
   taskCompleted: boolean;
   questCompleted: boolean;
   bonuses: ("firstQuest" | "first1km" | "streak3")[];
+  counted: number;
+  verification: Verification;
+}
+
+export interface TrackPoint {
+  lat: number;
+  lng: number;
+  t: number;
+  acc: number;
+}
+
+export interface TrackInput {
+  source: "shell" | "browser";
+  points: TrackPoint[];
+  steps: number | null;
+  mockedCount: number;
+}
+
+export interface CardioResult extends ProgressResult {
+  distanceKm: number;
+  paceSecPerKm: number;
+  paceClass: PaceClass;
+}
+
+export interface TrialResult {
+  passed: boolean;
+  reason: "distance" | "time" | "stopped" | null;
+  phase: number;
+  distanceKm: number;
+  totalSeconds: number;
 }
 
 export const completeAwakening = call<AwakeningInput, AwakeningResult>("completeAwakening");
 
-export const submitQuestProgress = call<{ date: string; taskId: string; amount: number }, ProgressResult>(
+export const submitCardio = call<TrackInput & { date: string; taskId: string }, CardioResult>("submitCardio");
+
+export const submitTrial = call<TrackInput, TrialResult>("submitTrial");
+
+export const submitQuestProgress = call<
+  { date: string; taskId: string; amount: number; verification?: "camera" | "sensor"; repTimes?: number[] },
+  ProgressResult
+>(
   "submitQuestProgress",
 );
 

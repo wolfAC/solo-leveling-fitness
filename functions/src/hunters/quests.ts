@@ -18,8 +18,9 @@ export function buildQuest(hunter: QuestInputs, date: string, now: number): Ques
     date,
     phase: hunter.program.phase,
     awakeningDay,
-    // Phase 1 has no verification yet, so every entry is manual (§3a).
-    tasks: tasks.map((t) => ({ ...t, done: 0, completedAt: null, verification: "manual" })),
+    // Every task starts manual; it becomes verified once verified reports
+    // cover its target (§3a).
+    tasks: tasks.map((t) => ({ ...t, done: 0, verifiedDone: 0, completedAt: null, verification: "manual", runs: [] })),
     status: "active",
     feedbackSubmitted: false,
     xpEarned: 0,

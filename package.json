@@ -6,7 +6,7 @@
     "dev": "pnpm --filter web dev",
     "build": "pnpm -r build",
     "lint": "pnpm --filter web lint",
-    "test": "pnpm --filter functions test",
+    "test": "pnpm -r test",
     "emulators": "pnpm --filter functions build && firebase emulators:start --project demo-solo-leveling",
     "test:integration": "pnpm --filter functions test:integration",
     "sync:catalog": "node scripts/sync-catalog.mjs",

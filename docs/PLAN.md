@@ -66,7 +66,7 @@ The app is built one phase at a time. **Each phase ends with something that runs
 | 1 | Awakening and the daily loop | **Done** (2026-10-29) |
 | 2 | Penalty Zone and Status Check | **Done** (2026-10-29) |
 | 3 | Native shell and the cloud | **Built** (2026-10-29); deploy and on-phone checks wait on the Blaze plan |
-| 4 | Verified activity | **In progress** |
+| 4 | Verified activity | **Built** (2026-10-29); on-phone checks wait on phase 3's deploy |
 | 5 | Training depth | — |
 | 6 | Shadows and rewards | — |
 | 7 | Hunter rankings | — |
@@ -183,6 +183,13 @@ The app is built one phase at a time. **Each phase ends with something that runs
 - **Exit checks:**
   - The GPS fixture and pose-replay tests pass (§8).
   - A real 1 km walk with the screen locked, and 20 camera-counted push-ups.
+- **Progress (2026-10-29):**
+  - **Server:** `program/gps.ts` measures every track itself. It drops fixes worse than 30 m and treats steps under 5 m as standing still. It rejects stretches over 20 km/h (vehicle), 200 m jumps (teleport), mocked fixes and fewer than 400 steps per km. It classes pace as walk (> 11 min/km), brisk walk, jog (≤ 8:30) or run (≤ 6:00). `program/reps.ts` drops reps under 0.6 s apart and rejects timing that is too regular. `program/trials.ts` holds the trial table and gates (level band and 10 trained days, one attempt a day). Callables: `submitCardio`, `submitTrial`, and `submitQuestProgress` with `verification` + `repTimes`. A task counts as verified once verified reports cover its target, and the quest bonus is full only when every task is verified.
+  - **Design change:** the route is stored as a simplified encoded polyline (≤ 300 points, a few KB) on the day's quest task, not in Cloud Storage. It costs no extra write, and it doesn't need Blaze.
+  - **Web:** MediaPipe pose counting (`lib/pose/`) with form cues; the push-up body line is judged shoulder–hip–knee so knee push-ups count. The proximity counter runs in the app. GPS sessions use the shell's background tracking in the app, or screen-on browser GPS, which counts as manual. Also the SVG dungeon map and the Rank-up Trial window. The pose model and wasm are served from `/mediapipe/`, copied or downloaded by `scripts/pose-assets.mjs`.
+  - **Shell:** `ActivityHandler`: geolocator with a foreground service (Android) or background location (iOS), Health Connect / HealthKit steps, and proximity reps. The WebView grants the camera to the app's own origin only.
+  - **Tests:** GPS checks with generated tracks (walk, drive, teleport, mocked, no steps, stops), rep timing, trials, pose replays for all three exercises, and emulator tests for the callables. A browser playthrough covers the camera counter on a fake camera and a simulated GPS jog. Recorded tracks and pose clips from real phones should be added to the fixtures.
+  - **Waiting:** the on-phone checks (a 1 km walk with the screen locked, 20 camera push-ups), which need phase 3's deploy. The iOS HealthKit capability and App Attest need the Apple developer account.
 
 ### Phase 5: Training depth
 **Goal:** the home-gym progression that keeps training going for months.

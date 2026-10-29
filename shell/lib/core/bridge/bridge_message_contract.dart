@@ -97,6 +97,17 @@ class BridgeMessageContract {
     BridgeEventType.cancelNotification: {
       'id': String,
     },
+    BridgeEventType.runTrackStart: {},
+    BridgeEventType.runTrackTick: {},
+    BridgeEventType.runTrackStop: {
+      'requestId': String,
+    },
+    BridgeEventType.runTrackResult: {
+      'requestId': String,
+    },
+    BridgeEventType.proximityCountStart: {},
+    BridgeEventType.proximityCountStop: {},
+    BridgeEventType.proximityRep: {},
   };
 
   /// Validates an **inbound** (web→app) event. Checks run in a fixed,

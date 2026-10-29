@@ -10,6 +10,7 @@ import '../config/firebase_values.dart';
 import '../lifecycle/app_lifecycle_cubit.dart';
 import '../lifecycle/app_lifecycle_service.dart';
 import '../lifecycle/lifecycle_bridge_handler.dart';
+import '../native/activity_handler.dart';
 import '../native/native_capability_handler.dart';
 import '../connectivity/connectivity_service.dart';
 import '../../features/bridge/presentation/cubit/bridge_cubit.dart';
@@ -73,4 +74,5 @@ Future<void> initDependencies({
   sl.registerSingleton<NativeCapabilityHandler>(
     NativeCapabilityHandler(bridgeService: bridge, firebaseValues: firebaseValues, logger: logger),
   );
+  sl.registerSingleton<ActivityHandler>(ActivityHandler(bridgeService: bridge, logger: logger));
 }
