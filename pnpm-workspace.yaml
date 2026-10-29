@@ -10,5 +10,7 @@ allowBuilds:
   # Optional postinstall steps the app doesn't use.
   "@firebase/util": false
   protobufjs: false
+  # Optional native regex engine for firebase-tools; it falls back to JS RegExp.
+  re2: false
   sharp: false
   unrs-resolver: false

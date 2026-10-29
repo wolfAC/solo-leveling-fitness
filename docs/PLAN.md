@@ -61,8 +61,8 @@ The app is built one phase at a time. **Each phase ends with something that runs
 | Phase | Name | Status |
 |---|---|---|
 | 0 | Foundation | **Done**, apart from creating the Firebase projects and the Cloudflare domain |
-| 1 | Awakening and the daily loop | Next |
-| 2 | Penalty Zone and Status Check | — |
+| 1 | Awakening and the daily loop | **Done** (2026-10-29) |
+| 2 | Penalty Zone and Status Check | Next |
 | 3 | Native shell and the cloud | — |
 | 4 | Verified activity | — |
 | 5 | Training depth | — |
@@ -84,7 +84,7 @@ The app is built one phase at a time. **Each phase ends with something that runs
   - Register the domain on Cloudflare.
   - Neither blocks phases 1–2.
 
-### Phase 1: Awakening and the daily loop (browser + emulators)
+### Phase 1: Awakening and the daily loop (done)
 **Goal:** a new player signs in, onboards, and plays their first week of daily quests.
 - **Builds:**
   - Google sign-in through the browser popup.
@@ -97,6 +97,18 @@ The app is built one phase at a time. **Each phase ends with something that runs
 - **Exit checks:**
   - All the `progression.ts` tests pass.
   - In the emulators, play 8 days in the browser with a time-shifted reset: 60% targets and ×3 XP in Awakening Week, then full targets from day 8.
+- **Result:**
+  - All exit checks passed.
+  - **Tests:** 22 unit tests, plus 14 tests against the Firestore emulator (10 game-loop, 4 security-rules).
+  - **Browser playthrough on a phone-sized screen:** sign-in, Awakening and 7 days cleared reach Lv 6. Day 8 has full targets and the steeper XP curve, and spending a stat point works.
+- **Changes from the design above:**
+  - **No `onHunterCreate`:** `completeAwakening` creates the hunter document. A signed-in user with no document is sent to `/awakening`. This is one function fewer and no empty profiles.
+  - **Reps grow with trained days:** +10% every 6 trained days, not every 3 levels. This keeps difficulty tied to training, as Awakening Week requires.
+  - **`nextLevelXp` is stored on the hunter document**, so the client never duplicates the XP curve.
+  - **`state/loads` is not created yet.** Loads only matter once there's equipment (phase 5).
+  - **Emulator-only tools:** `devAdvanceDay` (moves the server clock forward a day and runs the reset) and a "Dev: sign in" button. They're refused outside the emulator.
+  - **Pages:** `/` (sign-in notice or dashboard), `/awakening`, `/status`. Pages for later phases are added as their phases arrive.
+  - **Commands:** `pnpm test:integration` runs the emulator tests, and `pnpm emulators` serves the full stack locally.
 
 ### Phase 2: Penalty Zone and Status Check
 **Goal:** missing a day has consequences, and the plan reacts to how the body feels.
@@ -309,7 +321,7 @@ Every logged activity records a `verification` value: `sensor`, `camera`, `gps` 
 **Strength reps:**
 - Rep counts start at 50–60% of the baseline score.
 - Knee push-ups switch to full push-ups at phase 3.
-- Reps rise about 10% for every 3 levels.
+- Reps rise about 10% for every 6 days trained in the phase (not by level; see Awakening Week).
 
 **Home-gym equipment unlocks.** The hunter trains at home and never at a commercial gym, so only home equipment is used. Each level unlocks a piece of equipment, shown as a System *"Item acquired"* notice with a rarity colour. Unlocking it adds that equipment's exercises to the strength part of the daily quest.
 
@@ -503,8 +515,7 @@ In the manhwa, doing double the daily quest earns the **Overachievement Reward**
 ### 6. Cloud Functions (`functions/`)
 | Function | Type | Purpose |
 |---|---|---|
-| `onHunterCreate` | auth trigger | Create an empty profile with `onboarded: false` |
-| `completeAwakening` | callable | Check the inputs, work out BMI and band on the server, set low-impact mode and the starting phase and reps, and create the first daily quest |
+| `completeAwakening` | callable | Create the hunter document. Check the inputs, work out BMI and band on the server, set low-impact mode and the starting phase and reps, and create the first daily quest |
 | `submitCardio` | callable | Check the GPS track (distance, speed, accuracy, mocked locations, steps per km), then mark the walk, jog or run quest progress and its pace class |
 | `submitTrial` | callable | Check the trial's distance and time (from health data), then move to the next phase and rank. A rank-up also starts a boss fight. |
 | `logWeighIn` | callable | Recalculate BMI and adjust the program |

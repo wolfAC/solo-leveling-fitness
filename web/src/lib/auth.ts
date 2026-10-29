@@ -1,7 +1,14 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut, type User } from "firebase/auth";
+import {
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  signInWithCredential,
+  signInWithPopup,
+  signOut,
+  type User,
+} from "firebase/auth";
 import { useEffect } from "react";
 
 import { firebase } from "@/lib/firebase";
@@ -14,6 +21,18 @@ export const authKey = ["auth", "user"] as const;
 // popup flow covers the browser.
 export async function signInWithGoogle(): Promise<void> {
   await signInWithPopup(firebase().auth, new GoogleAuthProvider());
+}
+
+export const usingEmulators = process.env.NEXT_PUBLIC_USE_EMULATORS === "true";
+
+/**
+ * Emulator only: the Auth emulator accepts an unsigned Google ID token, so
+ * local play and automated checks can sign in without the popup.
+ */
+export async function devSignIn(name = "test-hunter"): Promise<void> {
+  if (!usingEmulators) throw new Error("devSignIn only works against the emulators.");
+  const idToken = JSON.stringify({ sub: name, email: `${name}@example.com`, email_verified: true, name });
+  await signInWithCredential(firebase().auth, GoogleAuthProvider.credential(idToken));
 }
 
 export async function signOutHunter(): Promise<void> {

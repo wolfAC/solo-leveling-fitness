@@ -20,6 +20,7 @@ pnpm dev                             # http://localhost:3000
 ```
 
 - `pnpm build` — build the functions and the static web export
-- `pnpm lint` / `pnpm test` — lint the web app, run the functions tests
-- `pnpm emulators` — start the Firebase emulators (needs Java)
+- `pnpm lint` / `pnpm test` — lint the web app, run the functions unit tests
+- `pnpm test:integration` — game-loop and security-rules tests against the Firestore emulator (needs Java)
+- `pnpm emulators` — serve auth, Firestore and functions locally; with `pnpm dev`, use "Dev: sign in" and "Dev: next day" to play through days
 - `/system-gallery/` — dev-only page showing every System window in both styles

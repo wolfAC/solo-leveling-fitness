@@ -1,0 +1,72 @@
+import type { Firestore } from "firebase-admin/firestore";
+
+import { hunterRef, questRef } from "../lib/admin.js";
+import { localDateKey, nextLocalMidnight } from "../lib/time.js";
+import { xpToNext } from "../program/leveling.js";
+import type { HunterDoc, QuestDoc } from "./model.js";
+import { buildQuest } from "./quests.js";
+
+const BATCH = 200;
+
+/**
+ * Closes yesterday's quest and creates today's for every hunter whose local
+ * midnight has passed. Queries the indexed `nextResetAt` instead of scanning
+ * all hunters (docs/COSTS.md → daily reset).
+ */
+export async function runDailyReset(db: Firestore, now: number): Promise<number> {
+  let processed = 0;
+  for (;;) {
+    const due = await db.collection("hunters").where("nextResetAt", "<=", now).limit(BATCH).get();
+    if (due.empty) return processed;
+    for (const doc of due.docs) {
+      await resetHunter(db, doc.id, now);
+      processed += 1;
+    }
+  }
+}
+
+/** Rolls one hunter over to their new local day. Safe to call twice. */
+export async function resetHunter(db: Firestore, uid: string, now: number): Promise<void> {
+  await db.runTransaction(async (tx) => {
+    const hRef = hunterRef(db, uid);
+    const hSnap = await tx.get(hRef);
+    if (!hSnap.exists) return;
+    const hunter = hSnap.data() as HunterDoc;
+    if (hunter.nextResetAt > now) return;
+
+    const oldRef = questRef(db, uid, hunter.currentQuestDate);
+    const old = (await tx.get(oldRef)).data() as QuestDoc | undefined;
+    const today = localDateKey(hunter.timezone, now);
+
+    let { missedStreak, streak } = hunter;
+    if (old?.status === "active") {
+      // Phase 2 turns this into the Penalty Zone; for now a miss only
+      // breaks the streak and counts toward stepping targets back.
+      tx.update(oldRef, { status: "failed" });
+      missedStreak += 1;
+      streak = 0;
+    }
+    // Whole days with no quest at all (the reset was late) count as misses.
+    const skipped = daysBetween(hunter.currentQuestDate, today) - 1;
+    if (skipped > 0) {
+      missedStreak += skipped;
+      streak = 0;
+    }
+
+    const updated = { ...hunter, missedStreak, streak, currentQuestDate: today };
+    const quest = buildQuest(updated, today, now);
+    tx.set(questRef(db, uid, today), quest);
+    tx.update(hRef, {
+      // The curve steepens when Awakening Week ends.
+      nextLevelXp: xpToNext(hunter.level, quest.awakeningDay !== null),
+      missedStreak,
+      streak,
+      currentQuestDate: today,
+      nextResetAt: nextLocalMidnight(hunter.timezone, now),
+    });
+  });
+}
+
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+}

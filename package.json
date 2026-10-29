@@ -7,6 +7,10 @@
     "build": "pnpm -r build",
     "lint": "pnpm --filter web lint",
     "test": "pnpm --filter functions test",
-    "emulators": "pnpm --filter functions build && pnpm dlx firebase-tools emulators:start"
+    "emulators": "pnpm --filter functions build && firebase emulators:start --project demo-solo-leveling",
+    "test:integration": "pnpm --filter functions test:integration"
+  },
+  "devDependencies": {
+    "firebase-tools": "^15.34.1"
   }
 }

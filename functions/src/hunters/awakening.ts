@@ -1,0 +1,153 @@
+import type { Firestore } from "firebase-admin/firestore";
+import { HttpsError } from "firebase-functions/v2/https";
+import type { Schema } from "jsonschema";
+
+import { hunterRef, questRef } from "../lib/admin.js";
+import { isValidTimeZone, localDateKey, nextLocalMidnight } from "../lib/time.js";
+import { validate } from "../lib/validate.js";
+import { bmi, bmiBand } from "../program/bmi.js";
+import { rankForLevel, xpToNext } from "../program/leveling.js";
+import { startingProgram, type Activity } from "../program/progression.js";
+import type { HunterDoc, QuestDoc } from "./model.js";
+import { buildQuest } from "./quests.js";
+
+export interface AwakeningInput {
+  displayName: string;
+  timezone: string;
+  heightCm: number;
+  weightKg: number;
+  age: number;
+  sex: "male" | "female" | null;
+  activity: Activity;
+  /** PAR-Q style answers; any `true` switches on low-impact mode. */
+  safety: { heart: boolean; chestPain: boolean; dizziness: boolean; jointInjury: boolean; pregnant: boolean };
+  baseline: { pushups: number | null; walked1k: boolean | null };
+  ownedEquipment: string[];
+}
+
+const EQUIPMENT_IDS = [
+  "jump-rope",
+  "resistance-bands",
+  "pull-up-bar",
+  "dumbbells",
+  "ab-wheel-parallettes",
+  "kettlebell",
+  "adjustable-bench",
+  "ez-bar",
+  "barbell",
+  "weighted-vest",
+];
+
+const schema: Schema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["displayName", "timezone", "heightCm", "weightKg", "age", "sex", "activity", "safety", "baseline", "ownedEquipment"],
+  properties: {
+    displayName: { type: "string", minLength: 1, maxLength: 24 },
+    timezone: { type: "string", minLength: 1, maxLength: 64 },
+    heightCm: { type: "number", minimum: 120, maximum: 230 },
+    weightKg: { type: "number", minimum: 30, maximum: 300 },
+    age: { type: "integer", minimum: 13, maximum: 100 },
+    sex: { enum: ["male", "female", null] },
+    activity: { enum: ["none", "light", "active", "very-active"] },
+    safety: {
+      type: "object",
+      additionalProperties: false,
+      required: ["heart", "chestPain", "dizziness", "jointInjury", "pregnant"],
+      properties: {
+        heart: { type: "boolean" },
+        chestPain: { type: "boolean" },
+        dizziness: { type: "boolean" },
+        jointInjury: { type: "boolean" },
+        pregnant: { type: "boolean" },
+      },
+    },
+    baseline: {
+      type: "object",
+      additionalProperties: false,
+      required: ["pushups", "walked1k"],
+      properties: {
+        pushups: { type: ["integer", "null"], minimum: 0, maximum: 150 },
+        walked1k: { type: ["boolean", "null"] },
+      },
+    },
+    ownedEquipment: { type: "array", maxItems: EQUIPMENT_IDS.length, uniqueItems: true, items: { enum: EQUIPMENT_IDS } },
+  },
+};
+
+const ACTIVITY_BONUS: Record<Activity, number> = { none: 0, light: 1, active: 2, "very-active": 3 };
+
+export interface AwakeningResult {
+  bmi: number;
+  bmiBand: HunterDoc["profile"]["bmiBand"];
+  lowImpact: boolean;
+  phase: number;
+}
+
+/** Onboarding: works out BMI and the plan on the server and creates the first quest. */
+export async function completeAwakening(db: Firestore, uid: string, data: unknown, now: number): Promise<AwakeningResult> {
+  const input = validate<AwakeningInput>(data, schema);
+  if (!isValidTimeZone(input.timezone)) throw new HttpsError("invalid-argument", "Unknown timezone.");
+
+  const value = bmi(input.heightCm, input.weightKg);
+  const band = bmiBand(value);
+  const lowImpact = Object.values(input.safety).some(Boolean);
+  const program = startingProgram({
+    bmiBand: band,
+    lowImpact,
+    activity: input.activity,
+    baselinePushups: input.baseline.pushups ?? undefined,
+    walked1k: input.baseline.walked1k ?? undefined,
+  });
+  const today = localDateKey(input.timezone, now);
+  const activityBonus = ACTIVITY_BONUS[input.activity];
+
+  const hunter: HunterDoc = {
+    displayName: input.displayName.trim(),
+    onboarded: true,
+    createdAt: now,
+    timezone: input.timezone,
+    level: 1,
+    xp: 0,
+    nextLevelXp: xpToNext(1, true),
+    rank: rankForLevel(1),
+    freePoints: 0,
+    stats: {
+      strength: 10 + Math.floor((input.baseline.pushups ?? 0) / 10),
+      agility: 10 + activityBonus,
+      sense: 10,
+      vitality: 10 + activityBonus,
+      intelligence: 10,
+    },
+    streak: 0,
+    missedStreak: 0,
+    trainedDaysInPhase: 0,
+    awakeningStartedOn: today,
+    currentQuestDate: today,
+    nextResetAt: nextLocalMidnight(input.timezone, now),
+    firstTime: { firstQuest: false, first1km: false, streak3: false },
+    profile: {
+      heightCm: input.heightCm,
+      weightKg: input.weightKg,
+      age: input.age,
+      sex: input.sex,
+      activity: input.activity,
+      bmi: value,
+      bmiBand: band,
+      lowImpact,
+      baseline: input.baseline,
+    },
+    program,
+    ownedEquipment: input.ownedEquipment,
+  };
+  const quest: QuestDoc = buildQuest(hunter, today, now);
+
+  await db.runTransaction(async (tx) => {
+    const ref = hunterRef(db, uid);
+    if ((await tx.get(ref)).exists) throw new HttpsError("already-exists", "This hunter has already awakened.");
+    tx.set(ref, hunter);
+    tx.set(questRef(db, uid, today), quest);
+  });
+
+  return { bmi: value, bmiBand: band, lowImpact, phase: program.phase };
+}
