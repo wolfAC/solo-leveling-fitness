@@ -24,6 +24,11 @@ export function localDateKey(timeZone: string, at: number): string {
   return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }
 
+/** Hour of the day (0–23) in the hunter's timezone. */
+export function localHour(timeZone: string, at: number): number {
+  return localParts(timeZone, at).h;
+}
+
 /** How far the zone's wall clock is ahead of UTC at instant `at`. */
 function offsetAt(timeZone: string, at: number): number {
   const p = localParts(timeZone, at);

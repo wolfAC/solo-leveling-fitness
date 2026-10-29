@@ -149,6 +149,12 @@ function StatusCheckResult({ result }: { result: FeedbackResult }) {
         </>
       )}
 
+      {result.hidden.map((q) => (
+        <p key={q.id} className="mt-4">
+          [<Hl tone="gold">Hidden Quest</Hl> cleared: {q.title}]
+        </p>
+      ))}
+
       {gear.length > 0 && (
         <>
           <Rule className="my-5" />

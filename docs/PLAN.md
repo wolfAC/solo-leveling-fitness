@@ -68,7 +68,7 @@ The app is built one phase at a time. **Each phase ends with something that runs
 | 3 | Native shell and the cloud | **Built** (2026-10-29); deploy and on-phone checks wait on the Blaze plan |
 | 4 | Verified activity | **Built** (2026-10-29); on-phone checks wait on phase 3's deploy |
 | 5 | Training depth | **Done** (2026-10-29) |
-| 6 | Shadows and rewards | — |
+| 6 | Shadows and rewards | **Done** (2026-10-29) |
 | 7 | Hunter rankings | — |
 | 8 | Nearby hunters and parties | — |
 | 9 | Launch | — |
@@ -221,6 +221,18 @@ The app is built one phase at a time. **Each phase ends with something that runs
 - **Exit checks:**
   - The loot and hidden-quest tests pass (§8).
   - A raid can't be claimed early by changing the device clock.
+- **Result (2026-10-29):**
+  - **Overachievement (§4c):** the box is awarded inside `applyProgress` once every core task is at 2× and all of it is verified; equipment exercises only need finishing. A completed quest now stays open for logging up to 2×, so the bonus can be chased after the quest clears. The safety limits apply: not in Awakening Week, not in low-impact mode, not within 48 hours of a reported pain, and at most 2 in 7 days. **Design change:** Status Checks store pain chips without severity, so *any* pain in the last 48 hours blocks the bonus, not only moderate or sharp pain.
+  - **Boxes:** 10% Blessed, guaranteed on the 5th; the tables are only in `program/loot.ts` and rolls use `crypto.randomInt`. Random: gold, plus essence (60%) or a stat point (40%). Blessed: more gold, plus a castle key (40%), an Elixir ingredient (45%) or a cosmetic (15%). Three ingredients craft an Elixir, which either protects the streak through one miss or lifts (or wards off) a Penalty Zone; the Penalty Zone offers it directly.
+  - **Timed challenges:** boss fights, Demon Castle floors and Emergency quests share one mechanism (`hunters/challenge.ts`): a camera- or sensor-verified set with a server deadline. Starting a new challenge abandons any unfinished one.
+  - **Bosses and Arise:** seven milestone bosses from the manhwa (Kasaka at a 7-day streak, Igris at D, Iron at C, Tank at a 30-day streak, Tusk at B, Beru at A, Kaisel at S). Beating one gives three Arise attempts, with odds of 50% + Int/200 up to 90%; after three failures the shadow is lost. Shadows upgrade with essence up to Lv 10.
+  - **Demon Castle:** 100 floors; the first entry uses a key, and every tenth floor's boss becomes a shadow.
+  - **Raids:** six gates (E–S, 1–24 h), a power gate, at most 3 at once. Start and end times are server-set, and claiming before `endsAt` is refused.
+  - **Emergency quests — design change:** there is no 30-minute scheduler. The daily reset plans one on half of days (10:00–20:00 local, 15 minutes long), and the phone schedules a local notification. This costs nothing per hunter.
+  - **Hidden quests:** 15 conditions in `functions/src/secret/hiddenQuests.json`, which the catalog sync never copies; the web app only gets the count (`catalog/quests.json`, checked by a test). The checks run on quest progress, penalty clears, Status Checks, trials, challenges and Arise, and each gives a title and a box.
+  - **Data:** wallet, items, boxes, titles, counters, bosses, castle, the active challenge and the Emergency quest are fields on the hunter document; only shadows and raids are subcollections.
+  - **Screens:** `/army` (bosses, Arise sequence, shadows, raids), `/castle` (floor tower), `/quests` (Emergency, hidden quests as ???, titles), an Items window in the inventory, the bonus-objective logger and reward notices on the dashboard.
+  - **Checks:** loot odds over 10,000 rolls, the 5th-box guarantee, the Overachievement limits, each hidden quest once, and secrecy (unit tests). The emulator suite covers boxes, Elixirs, the early-claim refusal, bosses and Arise, castle keys and floor-10 shadows, Emergency windows and hidden quests. The browser playthrough had no errors.
 
 ### Phase 7: Hunter rankings
 **Goal:** the global, country and weekly boards.

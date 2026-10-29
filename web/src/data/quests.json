@@ -1,0 +1,4 @@
+{
+  "$comment": "Public facts about hidden quests: only how many exist, so the quest log can show the right number of ??? entries. The conditions stay in src/secret/.",
+  "hiddenQuestCount": 15
+}

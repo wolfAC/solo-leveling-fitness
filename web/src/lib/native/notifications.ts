@@ -7,6 +7,7 @@ import type { Hunter, Quest } from "@/lib/game";
 
 const QUEST_WARNING = "daily-quest-warning";
 const PENALTY_WARNING = "penalty-ending";
+const EMERGENCY = "emergency-quest";
 const QUEST_WARNING_LEAD_MS = 3 * 3_600_000;
 const PENALTY_WARNING_LEAD_MS = 30 * 60_000;
 
@@ -46,4 +47,19 @@ export function useQuestNotifications(hunter: Hunter, quest: Quest | null | unde
       cancelNotification(PENALTY_WARNING);
     }
   }, [penaltyEndsAt]);
+
+  // Emergency quests (§4d) are planned at the reset; the phone rings at the start.
+  const emergencyAt = hunter.emergency?.status === "open" ? hunter.emergency.startsAt : null;
+  useEffect(() => {
+    if (emergencyAt !== null && emergencyAt > Date.now()) {
+      scheduleNotification({
+        id: EMERGENCY,
+        title: "[Emergency Quest]",
+        body: "An Emergency Quest has appeared. You have 15 minutes.",
+        at: emergencyAt,
+      });
+    } else {
+      cancelNotification(EMERGENCY);
+    }
+  }, [emergencyAt]);
 }

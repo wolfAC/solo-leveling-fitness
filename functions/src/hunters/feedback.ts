@@ -9,6 +9,7 @@ import { validate } from "../lib/validate.js";
 import { evaluateFeedback, type Answer, type FeedbackOutcome } from "../program/feedbackRules.js";
 import { trainedAreas } from "../program/training.js";
 import type { HunterDoc, QuestDoc } from "./model.js";
+import { countersOf, settleHidden, type ClearedHidden } from "./rewards.js";
 
 interface FeedbackInput {
   date: string;
@@ -42,7 +43,7 @@ const GEAR_IDS = new Set(gearCatalog.items.map((g) => g.id));
 const MAX_SUGGESTED = 12;
 const PAIN_DAYS = 3;
 
-export type FeedbackResult = Pick<FeedbackOutcome, "adjustments" | "tips" | "gear" | "stop">;
+export type FeedbackResult = Pick<FeedbackOutcome, "adjustments" | "tips" | "gear" | "stop"> & { hidden: ClearedHidden[] };
 
 /**
  * The daily Status Check (§4b). Once per completed quest; an empty answer
@@ -88,7 +89,12 @@ export async function submitFeedback(db: Firestore, uid: string, data: unknown, 
       createdAt: now,
     });
     tx.update(qRef, { feedbackSubmitted: true });
+    const counters = countersOf(hunter);
+    counters.statusChecks += 1;
+    const rewards: Record<string, unknown> = {};
+    const hidden = settleHidden(hunter, counters, {}, now, rewards);
     tx.update(hRef, {
+      ...rewards,
       nextAdjustments: outcome.adjustments,
       safetyStop: outcome.stop ? { ...outcome.stop, date: input.date } : null,
       recentPain: [{ date: input.date, chips: outcome.painChips }, ...recentPain].slice(0, PAIN_DAYS),
@@ -96,7 +102,7 @@ export async function submitFeedback(db: Firestore, uid: string, data: unknown, 
       // A safety stop suspends any outstanding Penalty Zone (§4b → Safety).
       ...(outcome.stop ? { penalty: null, penaltyEndsAt: null } : {}),
     });
-    return outcome;
+    return { ...outcome, hidden };
   });
 
   // Impressions are analytics, not game state; log them outside the transaction.
@@ -108,7 +114,7 @@ export async function submitFeedback(db: Firestore, uid: string, data: unknown, 
     await batch.commit();
   }
 
-  return { adjustments: result.adjustments, tips: result.tips, gear: result.gear, stop: result.stop };
+  return { adjustments: result.adjustments, tips: result.tips, gear: result.gear, stop: result.stop, hidden: result.hidden };
 }
 
 interface GearClickInput {

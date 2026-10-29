@@ -8,6 +8,7 @@ import { judgeTrial, trialBlock, TRIALS, type TrialFail } from "../program/trial
 import { measureTrack, trackSchemaProps, type TrackInput } from "./cardio.js";
 import type { HunterDoc } from "./model.js";
 import { assertNoPenalty } from "./penalty.js";
+import { countersOf, settleHidden, type ClearedHidden } from "./rewards.js";
 
 const schema: Schema = {
   type: "object",
@@ -30,6 +31,7 @@ export interface TrialResult {
   phase: number;
   distanceKm: number;
   totalSeconds: number;
+  hidden: ClearedHidden[];
 }
 
 /**
@@ -70,6 +72,9 @@ export async function submitTrial(db: Firestore, uid: string, data: unknown, now
       update["program.phase"] = phase + 1;
       update.trainedDaysInPhase = 0;
     }
+    const counters = countersOf(hunter);
+    if (verdict.passed) counters.trialsPassed += 1;
+    const hidden = settleHidden(hunter, counters, {}, now, update);
     tx.update(ref, update);
 
     return {
@@ -78,6 +83,7 @@ export async function submitTrial(db: Firestore, uid: string, data: unknown, now
       phase: verdict.passed ? phase + 1 : phase,
       distanceKm: run.distanceKm,
       totalSeconds: run.totalSeconds,
+      hidden,
     };
   });
 }

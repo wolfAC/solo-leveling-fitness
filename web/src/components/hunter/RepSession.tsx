@@ -6,8 +6,10 @@ import { Hl, SystemButton, SystemWindow } from "@/components/system/SystemWindow
 import { isNative } from "@/lib/native/bridge";
 import { haptic } from "@/lib/native/capabilities";
 import { onProximityRep, startProximityCount, stopProximityCount } from "@/lib/native/proximity";
+import { formatDuration } from "@/lib/geo/route";
 import { createCounter, type Exercise } from "@/lib/pose/counters";
 import { poseLandmarker } from "@/lib/pose/landmarker";
+import { useNow } from "@/lib/useNow";
 
 export type RepMode = "camera" | "proximity";
 
@@ -21,15 +23,24 @@ export function RepSession({
   exercise,
   label,
   mode,
+  title,
+  deadline,
+  busy = false,
   onSubmit,
   onClose,
 }: {
   exercise: Exercise;
   label: string;
   mode: RepMode;
+  /** Window title; defaults to the counting method. */
+  title?: string;
+  /** Server-time end of a timed challenge, shown as a countdown. */
+  deadline?: number;
+  busy?: boolean;
   onSubmit: (repTimes: number[], verification: "camera" | "sensor") => void;
   onClose: () => void;
 }) {
+  const now = useNow(1000);
   const [reps, setReps] = useState<number[]>([]);
   const [cue, setCue] = useState<string | null>(null);
   // The proximity sensor is ready at once; the camera has to load the model.
@@ -122,8 +133,13 @@ export function RepSession({
         />
       )}
       <main className="relative mt-auto px-4 pb-8">
-        <SystemWindow title={mode === "camera" ? "Form check" : "Proximity count"} icon="none">
+        <SystemWindow title={title ?? (mode === "camera" ? "Form check" : "Proximity count")} icon="none">
           <p className="text-[0.85em]">-{label}</p>
+          {deadline !== undefined && (
+            <p className={`mt-1 font-mono text-sm ${deadline - now < 30_000 ? "text-penalty" : ""}`} aria-live="off">
+              Time left {formatDuration(Math.max(0, (deadline - now) / 1000))}
+            </p>
+          )}
           <p className="my-4 font-mono text-5xl tabular-nums" aria-live="polite">
             {reps.length}
           </p>
@@ -149,9 +165,9 @@ export function RepSession({
             <SystemButton onClick={onClose}>Cancel</SystemButton>
             <SystemButton
               primary
-              onClick={() => reps.length > 0 && onSubmit(reps, mode === "camera" ? "camera" : "sensor")}
+              onClick={() => !busy && reps.length > 0 && onSubmit(reps, mode === "camera" ? "camera" : "sensor")}
             >
-              Log {reps.length}
+              {busy ? "Checking…" : `Log ${reps.length}`}
             </SystemButton>
           </div>
         </SystemWindow>

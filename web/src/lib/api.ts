@@ -3,7 +3,19 @@
 import { httpsCallable } from "firebase/functions";
 
 import { firebase } from "@/lib/firebase";
-import type { Activity, BmiBand, PaceClass, PenaltyState, Rank, Rarity, StatName, Verification } from "@/lib/game";
+import type {
+  Activity,
+  BmiBand,
+  Challenge,
+  ChallengeKind,
+  Grade,
+  PaceClass,
+  PenaltyState,
+  Rank,
+  Rarity,
+  StatName,
+  Verification,
+} from "@/lib/game";
 
 function call<In, Out>(name: string) {
   return async (data: In): Promise<Out> => (await httpsCallable<In, Out>(firebase().functions, name)(data)).data;
@@ -42,6 +54,47 @@ export interface ProgressResult {
   verification: Verification;
   unlocked: { id: string; label: string; rarity: Rarity }[];
   nextKg: number | null;
+  bonusObjective: boolean;
+  box: BoxType | null;
+  hidden: ClearedHidden[];
+}
+
+export type BoxType = "random" | "blessed";
+
+export interface ClearedHidden {
+  id: string;
+  title: string;
+  box: BoxType;
+}
+
+export interface Loot {
+  gold: number;
+  essence: number;
+  statPoints: number;
+  castleKeys: number;
+  elixirParts: number;
+  cosmetic: string | null;
+}
+
+export interface ChallengeResult {
+  kind: ChallengeKind;
+  cleared: boolean;
+  reason: "time" | "reps" | null;
+  counted: number;
+  reps: number;
+  xpGained: number;
+  levelsGained: number;
+  gold: number;
+  box: BoxType | null;
+  shadow: { id: string; name: string; grade: Grade } | null;
+  hidden: ClearedHidden[];
+}
+
+export interface AriseResult {
+  success: boolean;
+  attemptsLeft: number;
+  shadow: { id: string; name: string; grade: Grade } | null;
+  hidden: ClearedHidden[];
 }
 
 export interface WeighInResult {
@@ -77,6 +130,7 @@ export interface TrialResult {
   phase: number;
   distanceKm: number;
   totalSeconds: number;
+  hidden: ClearedHidden[];
 }
 
 export const completeAwakening = call<AwakeningInput, AwakeningResult>("completeAwakening");
@@ -96,13 +150,27 @@ export const updateOwnedEquipment = call<{ owned: string[] }, { owned: string[] 
 
 export const logWeighIn = call<{ weightKg: number }, WeighInResult>("logWeighIn");
 
+export const openBox = call<{ type: BoxType }, Loot>("openBox");
+export const craftElixir = call<Record<string, never>, { elixirs: number }>("craftElixir");
+export const drinkElixir = call<{ kind: "streak" | "penalty" }, { applied: "streak-shield" | "penalty-lifted" | "penalty-shield" }>(
+  "useElixir",
+);
+export const startChallenge = call<{ kind: ChallengeKind; ref: string }, Challenge>("startChallenge");
+export const submitChallenge = call<{ verification: "camera" | "sensor"; repTimes: number[] }, ChallengeResult>(
+  "submitChallenge",
+);
+export const arise = call<{ bossId: string }, AriseResult>("arise");
+export const upgradeShadow = call<{ shadowId: string }, { level: number; power: number }>("upgradeShadow");
+export const startRaid = call<{ dungeonId: string; shadowIds: string[] }, { raidId: string; endsAt: number }>("startRaid");
+export const claimRaid = call<{ raidId: string }, { gold: number; essence: number }>("claimRaid");
+
 export const allocateStats = call<{ stat: StatName; points: number }, Record<StatName, number>>("allocateStats");
 
 export const enterPenaltyZone = call<Record<string, never>, PenaltyState>("enterPenaltyZone");
 
 export type PenaltyResult =
   | { outcome: "progress"; done: number; target: number }
-  | { outcome: "cleared" }
+  | { outcome: "cleared"; hidden: ClearedHidden[] }
   | { outcome: "failed"; xpLost: number };
 
 export const submitPenaltyProgress = call<{ amount: number }, PenaltyResult>("submitPenaltyProgress");
@@ -118,6 +186,7 @@ export interface FeedbackResult {
   tips: string[];
   gear: string[];
   stop: { reason: "red-flag" | "repeated-pain"; chipIds: string[] } | null;
+  hidden: ClearedHidden[];
 }
 
 export const submitFeedback = call<{ date: string; answers: { chipId: string; severity: Severity }[] }, FeedbackResult>(

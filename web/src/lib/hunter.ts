@@ -1,11 +1,11 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { collection, doc, getDocs, limit, onSnapshot, orderBy, query } from "firebase/firestore";
+import { collection, doc, getDocs, limit, onSnapshot, orderBy, query, where } from "firebase/firestore";
 import { useEffect } from "react";
 
 import { firebase } from "@/lib/firebase";
-import type { Hunter, Quest, WeighIn } from "@/lib/game";
+import type { Hunter, Quest, Raid, Shadow, WeighIn } from "@/lib/game";
 
 /**
  * Live Firestore document mirrored into the query cache. The listener is the
@@ -55,4 +55,47 @@ export function useWeighIns(uid: string | null) {
       return (await getDocs(q)).docs.map((d) => d.data() as WeighIn);
     },
   });
+}
+
+/** A live Firestore query mirrored into the query cache, like useLiveDoc. */
+function useLiveList<T>(key: readonly unknown[], build: (() => ReturnType<typeof query>) | null) {
+  const queryClient = useQueryClient();
+  const enabled = build !== null;
+
+  useEffect(() => {
+    if (!build) return;
+    return onSnapshot(
+      build(),
+      (snap) => queryClient.setQueryData(key, snap.docs.map((d) => ({ id: d.id, ...(d.data() as object) }) as T)),
+      (error) => {
+        console.error(`Listening to ${String(key)} failed`, error);
+        queryClient.setQueryData(key, []);
+      },
+    );
+    // `key` identifies the query; `build` is recreated every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, String(key), queryClient]);
+
+  return useQuery<T[]>({
+    queryKey: key,
+    queryFn: () => new Promise<T[]>(() => {}),
+    enabled,
+    staleTime: Infinity,
+  });
+}
+
+/** The shadow army (docs/PLAN.md → §6), strongest first. */
+export function useShadows(uid: string | null) {
+  return useLiveList<Shadow>(
+    ["shadows", uid],
+    uid ? () => query(collection(firebase().db, `hunters/${uid}/shadows`), orderBy("power", "desc")) : null,
+  );
+}
+
+/** Raids still waiting to be claimed. */
+export function useRaids(uid: string | null) {
+  return useLiveList<Raid>(
+    ["raids", uid],
+    uid ? () => query(collection(firebase().db, `hunters/${uid}/raids`), where("status", "==", "active")) : null,
+  );
 }

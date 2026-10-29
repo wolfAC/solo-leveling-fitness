@@ -3,6 +3,8 @@
 
 import equipmentCatalog from "@/data/equipment.json";
 import exerciseCatalog from "@/data/exercises.json";
+import questsCatalog from "@/data/quests.json";
+import shadowCatalog from "@/data/shadows.json";
 
 export type Rank = "E" | "D" | "C" | "B" | "A" | "S";
 export type StatName = "strength" | "agility" | "sense" | "vitality" | "intelligence";
@@ -43,7 +45,108 @@ export interface Hunter {
   unlockedEquipment?: Record<string, number>;
   loads?: Record<string, { kg: number; successStreak: number; failStreak: number }>;
   lastWeighInDate?: string | null;
+
+  wallet?: { gold: number; essence: number };
+  items?: { castleKeys: number; elixirParts: number; elixirs: number };
+  boxes?: { random: number; blessed: number };
+  cosmetics?: string[];
+  titles?: string[];
+  shields?: { streak: number; penalty: number };
+  hiddenCleared?: Record<string, { title: string; at: number }>;
+  bestStreak?: number;
+  bosses?: { finished: string[]; defeated: Record<string, { attemptsLeft: number }> };
+  castle?: { unlocked: boolean; floor: number };
+  challenge?: Challenge | null;
+  emergency?: { exercise: ChallengeExercise; reps: number; startsAt: number; expiresAt: number; status: "open" | "done" } | null;
+  activeRaids?: number;
+  recentPain?: { date: string; chips: string[] }[];
+  overachieve?: { log: number[]; sinceBlessed: number; streak: number; lastDate: string | null };
 }
+
+const CORE_TASKS = new Set(["cardio", "pushups", "situps", "squats"]);
+export const isCoreTask = (id: string) => CORE_TASKS.has(id);
+
+/**
+ * Whether today's Overachievement can still pay out: mirrors
+ * functions/src/program/loot.ts → overachieveBlock, for showing the bonus
+ * objective. The server decides.
+ */
+export function overachieveOpen(h: Hunter, quest: Quest, now: number): boolean {
+  if (quest.overachieved || quest.awakeningDay !== null || h.program.lowImpact) return false;
+  const pain = (h.recentPain ?? []).some(
+    (p) => p.chips.length > 0 && (Date.parse(quest.date) - Date.parse(p.date)) / 86_400_000 <= 2,
+  );
+  if (pain) return false;
+  return (h.overachieve?.log ?? []).filter((t) => now - t < 7 * 86_400_000).length < 2;
+}
+
+export type ChallengeExercise = "pushups" | "squats" | "situps";
+export type ChallengeKind = "boss" | "castle" | "emergency";
+
+export interface Challenge {
+  kind: ChallengeKind;
+  ref: string;
+  exercise: ChallengeExercise;
+  reps: number;
+  startedAt: number;
+  endsAt: number;
+}
+
+export type Grade = keyof typeof shadowCatalog.grades;
+
+export interface Shadow {
+  id: string;
+  name: string;
+  grade: Grade;
+  level: number;
+  power: number;
+  source: string;
+  raidId: string | null;
+}
+
+export interface Raid {
+  id: string;
+  dungeonId: string;
+  shadowIds: string[];
+  power: number;
+  startedAt: number;
+  endsAt: number;
+  status: "active" | "claimed";
+}
+
+/** Bosses, grades and gates, from the shared catalog (functions/src/catalog/shadows.json). */
+export const BOSSES = shadowCatalog.bosses;
+export const DUNGEONS = shadowCatalog.dungeons;
+export const GRADES = shadowCatalog.grades;
+export const HIDDEN_QUEST_COUNT = questsCatalog.hiddenQuestCount;
+export const SHADOW_MAX_LEVEL = 10;
+
+const RANK_ORDER: Rank[] = ["E", "D", "C", "B", "A", "S"];
+
+/** Bosses on offer: mirrors functions/src/program/challenges.ts → availableBosses. */
+export function availableBosses(h: Hunter) {
+  const finished = h.bosses?.finished ?? [];
+  return BOSSES.filter((b) => {
+    if (finished.includes(b.id)) return false;
+    const t = b.trigger as { rank?: Rank; streak?: number };
+    if (t.rank) return RANK_ORDER.indexOf(h.rank) >= RANK_ORDER.indexOf(t.rank);
+    return (h.bestStreak ?? 0) >= (t.streak ?? Infinity);
+  });
+}
+
+/** Demon Castle floor, mirrored from challenges.ts → castleFloor for display. */
+export function castleFloor(floor: number) {
+  const isBoss = floor % 10 === 0;
+  return {
+    floor,
+    exercise: (["pushups", "squats", "situps"] as const)[floor % 3],
+    reps: Math.min(150, 10 + 2 * floor + (isBoss ? 10 : 0)),
+    seconds: Math.min(300, 120 + 2 * floor),
+    boss: isBoss ? (floor === 100 ? "Baran, the Demon King" : `Demon Noble of Floor ${floor}`) : null,
+  };
+}
+
+export const EXERCISE_NAME: Record<ChallengeExercise, string> = { pushups: "Push-ups", squats: "Squats", situps: "Sit-ups" };
 
 export interface WeighIn {
   date: string;
@@ -132,6 +235,7 @@ export interface Quest {
   tasks: QuestTask[];
   status: "active" | "completed" | "failed" | "rest";
   feedbackSubmitted: boolean;
+  overachieved?: boolean;
   xpEarned: number;
 }
 

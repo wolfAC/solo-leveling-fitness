@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { EmergencyResult, EmergencyWindow } from "@/components/hunter/Emergency";
 import { EquipmentIcon } from "@/components/hunter/EquipmentIcon";
 import { HunterGate } from "@/components/hunter/HunterGate";
 import { HunterHeader } from "@/components/hunter/HunterHeader";
@@ -10,14 +11,16 @@ import { useNoticeQueue } from "@/components/hunter/NoticeQueue";
 import { PenaltyZone } from "@/components/hunter/PenaltyZone";
 import { QuestLogger } from "@/components/hunter/QuestLogger";
 import { RankUpTrial, TrialResultNotice } from "@/components/hunter/RankUpTrial";
+import { hiddenNotices, OverachievementNotice } from "@/components/hunter/RewardNotices";
 import { StatusCheck } from "@/components/hunter/StatusCheck";
 import { Hl, SystemButton, SystemWindow } from "@/components/system/SystemWindow";
 import { DailyQuestWindow, ItemAcquiredWindow, LevelUpWindow } from "@/components/system/windows";
 import { devAdvanceDay, type PenaltyResult, type ProgressResult } from "@/lib/api";
 import { devClockSkew, setDevClockSkew, usingEmulators } from "@/lib/auth";
-import { weighInDue, type Hunter } from "@/lib/game";
+import { availableBosses, overachieveOpen, weighInDue, type Hunter } from "@/lib/game";
 import { useQuest } from "@/lib/hunter";
 import { useQuestNotifications } from "@/lib/native/notifications";
+import { useNow } from "@/lib/useNow";
 
 const QUEST_NAME = "Train to become a formidable combatant";
 
@@ -35,6 +38,8 @@ function Dashboard({ uid, hunter }: { uid: string; hunter: Hunter }) {
   const quest = useQuest(uid, hunter.currentQuestDate);
   const notices = useNoticeQueue();
   const fractionLeft = useFractionOfDayLeft(hunter.nextResetAt);
+  const now = useNow(60_000);
+  const bossWaiting = availableBosses(hunter).length > 0;
   useMissedPenaltyNotice(hunter, notices.push);
   useQuestNotifications(hunter, quest.data);
 
@@ -54,6 +59,7 @@ function Dashboard({ uid, hunter }: { uid: string; hunter: Hunter }) {
             [You have <Hl tone="green">survived</Hl> the Penalty Zone.]
           </p>
         </SystemWindow>,
+        ...hiddenNotices(r.hidden),
       );
     }
     if (r.outcome === "failed") {
@@ -82,6 +88,8 @@ function Dashboard({ uid, hunter }: { uid: string; hunter: Hunter }) {
         </SystemWindow>,
       );
     }
+    if (r.box) notices.push(<OverachievementNotice box={r.box} />);
+    notices.push(...hiddenNotices(r.hidden));
     if (r.levelsGained > 0) notices.push(<LevelUpWindow level={r.level} />);
     for (const item of r.unlocked ?? []) {
       notices.push(
@@ -109,7 +117,7 @@ function Dashboard({ uid, hunter }: { uid: string; hunter: Hunter }) {
   if (hunter.penalty) {
     return (
       <>
-        <PenaltyZone penalty={hunter.penalty} onResult={onPenalty} />
+        <PenaltyZone penalty={hunter.penalty} elixirs={hunter.items?.elixirs ?? 0} onResult={onPenalty} />
         {usingEmulators && (
           <div className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2">
             <DevTools />
@@ -146,8 +154,23 @@ function Dashboard({ uid, hunter }: { uid: string; hunter: Hunter }) {
               [Awakening week · day {quest.data.awakeningDay} of 7 · XP ×3]
             </p>
           )}
-          <RankUpTrial hunter={hunter} onResult={(r) => notices.push(<TrialResultNotice result={r} />)} />
+          <EmergencyWindow
+            hunter={hunter}
+            onResult={(r) => notices.push(<EmergencyResult result={r} />, ...hiddenNotices(r.hidden))}
+          />
+          {bossWaiting && (
+            <Link href="/army/" className="mx-auto text-center text-xs tracking-wider text-penalty uppercase underline-offset-4 hover:underline">
+              [A boss has appeared · face it in the shadow army]
+            </Link>
+          )}
+          <RankUpTrial
+            hunter={hunter}
+            onResult={(r) => notices.push(<TrialResultNotice result={r} />, ...hiddenNotices(r.hidden))}
+          />
           {quest.data.status === "active" && <QuestLogger quest={quest.data} onResult={onResult} />}
+          {quest.data.status === "completed" && !checkOpen && overachieveOpen(hunter, quest.data, now) && (
+            <QuestLogger quest={quest.data} bonus onResult={onResult} />
+          )}
           {checkOpen && <StatusCheck quest={quest.data} />}
           {quest.data.status === "completed" && !checkOpen && (
             <SystemWindow title="Notice">
@@ -168,6 +191,9 @@ function Dashboard({ uid, hunter }: { uid: string; hunter: Hunter }) {
       <nav className="mx-auto flex w-full max-w-[30rem] flex-wrap justify-center gap-3">
         {[
           ["/hunter/", "Hunter"],
+          ["/army/", "Army"],
+          ["/quests/", "Quests"],
+          ["/castle/", "Castle"],
           ["/inventory/", "Inventory"],
           ["/gear/", "Gear"],
         ].map(([href, label]) => (

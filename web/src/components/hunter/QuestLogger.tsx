@@ -8,7 +8,7 @@ import { DungeonMap } from "@/components/hunter/DungeonMap";
 import { repModes, RepSession, type RepMode } from "@/components/hunter/RepSession";
 import { Rule, SystemWindow } from "@/components/system/SystemWindow";
 import { submitCardio, submitQuestProgress, type ProgressResult, type TrackInput } from "@/lib/api";
-import { EXERCISE_LABEL, type Quest, type QuestTask } from "@/lib/game";
+import { EXERCISE_LABEL, isCoreTask, type Quest, type QuestTask } from "@/lib/game";
 import { decodePolyline, formatPace } from "@/lib/geo/route";
 import type { Exercise } from "@/lib/pose/counters";
 
@@ -22,7 +22,19 @@ type Session = { kind: "cardio"; task: QuestTask } | { kind: "reps"; task: Quest
  * entries (camera or sensor reps, GPS runs) earn full XP; typed-in amounts
  * earn half (docs/PLAN.md → §3a).
  */
-export function QuestLogger({ quest, onResult }: { quest: Quest; onResult: (r: ProgressResult) => void }) {
+export function QuestLogger({
+  quest,
+  bonus = false,
+  onResult,
+}: {
+  quest: Quest;
+  /**
+   * The Overachievement bonus objective (docs/PLAN.md → §4c): core tasks at
+   * 2× their target, counting only camera- and GPS-verified work.
+   */
+  bonus?: boolean;
+  onResult: (r: ProgressResult) => void;
+}) {
   const [error, setError] = useState<string | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const done = (result: ProgressResult) => {
@@ -47,7 +59,10 @@ export function QuestLogger({ quest, onResult }: { quest: Quest; onResult: (r: P
     },
   });
 
-  if (quest.status !== "active") return null;
+  if (quest.status !== (bonus ? "completed" : "active")) return null;
+  const tasks = bonus
+    ? quest.tasks.filter((t) => isCoreTask(t.id)).map((t) => ({ ...t, target: 2 * t.target, done: t.verifiedDone ?? 0 }))
+    : quest.tasks;
 
   if (session?.kind === "cardio") {
     return (
@@ -74,9 +89,14 @@ export function QuestLogger({ quest, onResult }: { quest: Quest; onResult: (r: P
   }
 
   return (
-    <SystemWindow title="Log progress" icon="none">
+    <SystemWindow title={bonus ? "Bonus objective" : "Log progress"} icon="none">
+      {bonus && (
+        <p className="mb-4 text-[0.85em] text-sys-gold">
+          [Bonus objective available: double every core task, counted by camera or GPS.]
+        </p>
+      )}
       <ul className="space-y-4 text-left">
-        {quest.tasks.map((task) =>
+        {tasks.map((task) =>
           task.exerciseId ? (
             <EquipmentRow
               key={task.id}
@@ -90,13 +110,18 @@ export function QuestLogger({ quest, onResult }: { quest: Quest; onResult: (r: P
               task={task}
               busy={log.isPending}
               onLog={(amount) => log.mutate({ taskId: task.id, amount })}
+              manual={!bonus}
               onVerify={(mode) => setSession(task.kind === "cardio" ? { kind: "cardio", task } : { kind: "reps", task, mode })}
             />
           ),
         )}
       </ul>
       <Rule className="my-4" />
-      <p className="text-[0.75em] opacity-70">[Verified entries earn full XP. Typed-in amounts earn half.]</p>
+      <p className="text-[0.75em] opacity-70">
+        {bonus
+          ? "[Optional. Amounts typed in earlier today don't count toward it.]"
+          : "[Verified entries earn full XP. Typed-in amounts earn half.]"}
+      </p>
       {error && (
         <p role="alert" className="mt-2 text-[0.8em] text-penalty normal-case">
           {error}
@@ -203,11 +228,14 @@ function EquipmentRow({
 function TaskRow({
   task,
   busy,
+  manual = true,
   onLog,
   onVerify,
 }: {
   task: QuestTask;
   busy: boolean;
+  /** Show the typed-in amount buttons. */
+  manual?: boolean;
   onLog: (amount: number) => void;
   onVerify: (mode: RepMode) => void;
 }) {
@@ -243,7 +271,7 @@ function TaskRow({
           )}
         </div>
       )}
-      {!done && (
+      {!done && manual && (
         <div className="flex flex-wrap gap-2">
           {steps.map((step) => (
             <LogButton key={step} disabled={busy} onClick={() => onLog(step)}>

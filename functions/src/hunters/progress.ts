@@ -3,13 +3,17 @@ import { HttpsError } from "firebase-functions/v2/https";
 import type { Schema } from "jsonschema";
 
 import { hunterRef, questRef } from "../lib/admin.js";
+import { localHour } from "../lib/time.js";
 import { validate } from "../lib/validate.js";
 import { addXp, rankForLevel, xpToNext, type Rank } from "../program/leveling.js";
 import { checkRepTiming } from "../program/reps.js";
 import { FIRST_TIME_BONUS, questCompleteXp, taskXp, type FirstTimeKey, type Verification } from "../program/rewards.js";
+import { noteEarly } from "../program/hidden.js";
+import { bonusObjectiveOpen, isOverachieved, overachieveBlock, overachievementBox, type BoxType } from "../program/loot.js";
 import { checkLoad, exerciseById, newlyUnlocked, nextLoad, type Rarity } from "../program/training.js";
 import type { HunterDoc, QuestDoc, RunRecord } from "./model.js";
 import { assertNoPenalty } from "./penalty.js";
+import { boxesOf, countersOf, settleHidden, type ClearedHidden } from "./rewards.js";
 
 interface ProgressInput {
   date: string;
@@ -58,6 +62,12 @@ export interface ProgressResult {
   unlocked: { id: string; label: string; rarity: Rarity }[];
   /** The next session's load, when a loaded exercise was finished. */
   nextKg: number | null;
+  /** Every core task at 1×: the panel shows "Bonus objective available". */
+  bonusObjective: boolean;
+  /** The Overachievement box this report earned, if any. */
+  box: BoxType | null;
+  /** Hidden quests this report cleared. */
+  hidden: ClearedHidden[];
 }
 
 /** Logs reps or distance against today's quest and awards XP on the server. */
@@ -111,7 +121,10 @@ export async function applyProgress(db: Firestore, uid: string, report: Progress
     if (!quest || report.date !== hunter.currentQuestDate) {
       throw new HttpsError("failed-precondition", "Only today's quest can be updated.");
     }
-    if (quest.status !== "active") throw new HttpsError("failed-precondition", "This quest is closed.");
+    // A completed quest stays open up to 2× for the Overachievement bonus (§4c).
+    if (quest.status !== "active" && quest.status !== "completed") {
+      throw new HttpsError("failed-precondition", "This quest is closed.");
+    }
 
     const task = quest.tasks.find((t) => t.id === report.taskId);
     if (!task) throw new HttpsError("not-found", "No such task in today's quest.");
@@ -171,9 +184,18 @@ export async function applyProgress(db: Firestore, uid: string, report: Progress
       }
     }
 
+    // Lifetime counters and early-training days for hidden quests (§4d).
+    const counters = countersOf(hunter);
+    if (task.id === "cardio") counters.lifetime.km = round1(counters.lifetime.km + added);
+    else if (task.id in counters.lifetime) counters.lifetime[task.id as "pushups"] += added;
+    const hour = localHour(hunter.timezone, now);
+    counters.earlyDates = noteEarly(counters.earlyDates, report.date, hour);
+
+    const wasCompleted = quest.status === "completed";
     const questCompleted = quest.tasks.every((t) => t.done >= t.target);
     let { streak, trainedDaysInPhase, missedStreak } = hunter;
-    if (questCompleted) {
+    let daysSinceLastQuest: number | undefined;
+    if (questCompleted && !wasCompleted) {
       quest.status = "completed";
       quest.completedAt = now;
       // The completion bonus is full only when every task was verified.
@@ -184,6 +206,35 @@ export async function applyProgress(db: Firestore, uid: string, report: Progress
       missedStreak = 0;
       award("firstQuest");
       if (streak >= 3) award("streak3");
+      if (hunter.lastCompletedDate) {
+        daysSinceLastQuest = Math.round((Date.parse(report.date) - Date.parse(hunter.lastCompletedDate)) / 86_400_000);
+      }
+    }
+    counters.streak = streak;
+
+    // Overachievement (§4c): 2× every core task, verified, within the safety limits.
+    const update: Record<string, unknown> = {};
+    let box: BoxType | null = null;
+    const over = hunter.overachieve ?? { log: [], sinceBlessed: 0, streak: 0, lastDate: null };
+    const blocked = overachieveBlock({
+      awakening,
+      lowImpact: hunter.program.lowImpact,
+      recentPain: hunter.recentPain ?? [],
+      today: report.date,
+      log: over.log,
+      now,
+    });
+    if (!quest.overachieved && !blocked && isOverachieved(quest.tasks)) {
+      quest.overachieved = true;
+      const roll = overachievementBox(over.sinceBlessed);
+      box = roll.box;
+      const boxes = boxesOf(hunter);
+      boxes[box] += 1;
+      update.boxes = boxes;
+      const consecutive = over.lastDate !== null && Math.round((Date.parse(report.date) - Date.parse(over.lastDate)) / 86_400_000) === 1;
+      const overStreak = consecutive ? over.streak + 1 : 1;
+      update.overachieve = { log: [now, ...over.log].slice(0, 10), sinceBlessed: roll.sinceBlessed, streak: overStreak, lastDate: report.date };
+      counters.overachieveStreak = overStreak;
     }
 
     quest.xpEarned += xpGained;
@@ -193,8 +244,20 @@ export async function applyProgress(db: Firestore, uid: string, report: Progress
     const unlockedEquipment = { ...(hunter.unlockedEquipment ?? {}) };
     for (const item of unlocked) unlockedEquipment[item.id] = now;
 
+    const hidden = settleHidden(
+      hunter,
+      counters,
+      { localHour: hour, runKm: report.run?.distanceKm, daysSinceLastQuest },
+      now,
+      update,
+    );
+
     tx.set(qRef, quest);
     tx.update(hRef, {
+      ...update,
+      ...(questCompleted && !wasCompleted
+        ? { lastCompletedDate: report.date, bestStreak: Math.max(hunter.bestStreak ?? 0, streak) }
+        : {}),
       level: leveled.level,
       xp: leveled.xp,
       nextLevelXp: xpToNext(leveled.level, awakening),
@@ -223,6 +286,9 @@ export async function applyProgress(db: Firestore, uid: string, report: Progress
       verification: task.verification,
       unlocked: unlocked.map(({ id, label, rarity }) => ({ id, label, rarity })),
       nextKg,
+      bonusObjective: !blocked && !quest.overachieved && bonusObjectiveOpen(quest.tasks),
+      box,
+      hidden,
     };
   });
 }

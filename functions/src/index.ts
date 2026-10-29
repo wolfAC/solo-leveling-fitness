@@ -2,15 +2,18 @@ import { setGlobalOptions } from "firebase-functions/v2";
 import { HttpsError } from "firebase-functions/v2/https";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 
+import { claimRaid as claim, startRaid as raid, upgradeShadow as upgrade } from "./hunters/army.js";
 import { completeAwakening as awaken } from "./hunters/awakening.js";
 import { logWeighIn as weighIn, updateOwnedEquipment as setOwned } from "./hunters/body.js";
 import { submitCardio as logCardio } from "./hunters/cardio.js";
+import { arise as extract, startChallenge as challenge, submitChallenge as finishChallenge } from "./hunters/challenge.js";
 import { submitFeedback as checkStatus, trackGearClick as logGearClick } from "./hunters/feedback.js";
 import { enterPenaltyZone as enterZone, expirePenalties, submitPenaltyProgress as logPenalty } from "./hunters/penalty.js";
 import { submitQuestProgress as logProgress } from "./hunters/progress.js";
 import { resetHunter, runDailyReset } from "./hunters/reset.js";
 import { allocateStats as allocate } from "./hunters/stats.js";
 import { submitTrial as attemptTrial } from "./hunters/trial.js";
+import { craftElixir as craft, openBox as open, useElixir as drink } from "./hunters/vault.js";
 import { adminDb } from "./lib/admin.js";
 import { signedInCall } from "./lib/callable.js";
 import { advanceClock, isEmulator, serverNow } from "./lib/clock.js";
@@ -52,6 +55,41 @@ export const updateOwnedEquipment = signedInCall("updateOwnedEquipment", async (
 export const logWeighIn = signedInCall("logWeighIn", async (uid, request) => {
   const db = adminDb();
   return weighIn(db, uid, request.data, await serverNow(db));
+});
+
+// --- Rewards and the shadow army (docs/PLAN.md → §4c, §4d, §6) ---
+
+export const openBox = signedInCall("openBox", async (uid, request) => open(adminDb(), uid, request.data));
+
+export const craftElixir = signedInCall("craftElixir", async (uid) => craft(adminDb(), uid));
+
+export const useElixir = signedInCall("useElixir", async (uid, request) => drink(adminDb(), uid, request.data));
+
+export const startChallenge = signedInCall("startChallenge", async (uid, request) => {
+  const db = adminDb();
+  return challenge(db, uid, request.data, await serverNow(db));
+});
+
+export const submitChallenge = signedInCall("submitChallenge", async (uid, request) => {
+  const db = adminDb();
+  return finishChallenge(db, uid, request.data, await serverNow(db));
+});
+
+export const arise = signedInCall("arise", async (uid, request) => {
+  const db = adminDb();
+  return extract(db, uid, request.data, await serverNow(db));
+});
+
+export const upgradeShadow = signedInCall("upgradeShadow", async (uid, request) => upgrade(adminDb(), uid, request.data));
+
+export const startRaid = signedInCall("startRaid", async (uid, request) => {
+  const db = adminDb();
+  return raid(db, uid, request.data, await serverNow(db));
+});
+
+export const claimRaid = signedInCall("claimRaid", async (uid, request) => {
+  const db = adminDb();
+  return claim(db, uid, request.data, await serverNow(db));
 });
 
 export const allocateStats = signedInCall("allocateStats", async (uid, request) => allocate(adminDb(), uid, request.data));

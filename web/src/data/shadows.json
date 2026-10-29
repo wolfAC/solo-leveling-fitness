@@ -1,0 +1,28 @@
+{
+  "$comment": "Milestone bosses and the shadows they leave (docs/PLAN.md → §6 challengeBoss / arise). A boss fight is a timed, camera-verified set. Grades follow the manhwa: normal < elite < knight < elite-knight < commander < marshal.",
+  "grades": {
+    "normal": { "label": "Normal", "power": 10 },
+    "elite": { "label": "Elite", "power": 25 },
+    "knight": { "label": "Knight", "power": 45 },
+    "elite-knight": { "label": "Elite Knight", "power": 70 },
+    "commander": { "label": "Commander", "power": 110 },
+    "marshal": { "label": "Marshal", "power": 160 }
+  },
+  "bosses": [
+    { "id": "kasaka", "name": "Kasaka, the Blue Venom-Fanged", "trigger": { "streak": 7 }, "exercise": "squats", "reps": 30, "seconds": 120, "shadow": { "name": "Kasaka", "grade": "elite" } },
+    { "id": "igris", "name": "Igris the Blood-Red Commander", "trigger": { "rank": "D" }, "exercise": "pushups", "reps": 25, "seconds": 120, "shadow": { "name": "Igris", "grade": "knight" } },
+    { "id": "iron", "name": "Iron, the Steel-Armoured", "trigger": { "rank": "C" }, "exercise": "squats", "reps": 50, "seconds": 150, "shadow": { "name": "Iron", "grade": "elite" } },
+    { "id": "tank", "name": "Tank, the Ice Bear", "trigger": { "streak": 30 }, "exercise": "situps", "reps": 50, "seconds": 150, "shadow": { "name": "Tank", "grade": "elite-knight" } },
+    { "id": "tusk", "name": "Tusk, the High Orc Shaman", "trigger": { "rank": "B" }, "exercise": "pushups", "reps": 50, "seconds": 150, "shadow": { "name": "Tusk", "grade": "elite-knight" } },
+    { "id": "beru", "name": "Beru, the Ant King", "trigger": { "rank": "A" }, "exercise": "squats", "reps": 100, "seconds": 240, "shadow": { "name": "Beru", "grade": "marshal" } },
+    { "id": "kaisel", "name": "Kaisel, the Sky Wyvern", "trigger": { "rank": "S" }, "exercise": "pushups", "reps": 100, "seconds": 240, "shadow": { "name": "Kaisel", "grade": "commander" } }
+  ],
+  "dungeons": [
+    { "id": "gate-e", "label": "E-rank gate", "minPower": 0, "hours": 1, "gold": [40, 80], "essence": [0, 1] },
+    { "id": "gate-d", "label": "D-rank gate", "minPower": 40, "hours": 2, "gold": [90, 160], "essence": [1, 2] },
+    { "id": "gate-c", "label": "C-rank gate", "minPower": 90, "hours": 4, "gold": [180, 320], "essence": [1, 3] },
+    { "id": "gate-b", "label": "B-rank gate", "minPower": 180, "hours": 8, "gold": [380, 620], "essence": [2, 4] },
+    { "id": "gate-a", "label": "A-rank gate", "minPower": 320, "hours": 12, "gold": [700, 1100], "essence": [3, 6] },
+    { "id": "gate-s", "label": "S-rank gate", "minPower": 520, "hours": 24, "gold": [1500, 2400], "essence": [5, 9] }
+  ]
+}

@@ -6,6 +6,7 @@ import { hunterRef } from "../lib/admin.js";
 import { validate } from "../lib/validate.js";
 import { PENALTY_DURATION_MS, penaltyXpLoss } from "../program/penalty.js";
 import type { HunterDoc, PenaltyState } from "./model.js";
+import { countersOf, settleHidden, type ClearedHidden } from "./rewards.js";
 
 /** Thrown by XP-earning callables while a penalty is outstanding. */
 export function assertNoPenalty(hunter: HunterDoc): void {
@@ -39,7 +40,7 @@ const schema: Schema = {
 
 export type PenaltyResult =
   | { outcome: "progress"; done: number; target: number }
-  | { outcome: "cleared" }
+  | { outcome: "cleared"; hidden: ClearedHidden[] }
   | { outcome: "failed"; xpLost: number };
 
 /** Logs survival-task progress; clears the penalty or fails it if time ran out. */
@@ -57,12 +58,16 @@ export async function submitPenaltyProgress(db: Firestore, uid: string, data: un
 
     const done = Math.round((penalty.task.done + amount) * 10) / 10;
     if (done >= penalty.task.target) {
-      tx.update(ref, {
+      const update: Record<string, unknown> = {
         penalty: null,
         penaltyEndsAt: null,
         lastPenalty: { result: "cleared", xpLost: 0, at: now },
-      });
-      return { outcome: "cleared" };
+      };
+      const startedAt = penalty.startedAt ?? now;
+      const fraction = (now - startedAt) / (penalty.endsAt - startedAt);
+      const hidden = settleHidden(hunter, countersOf(hunter), { penaltyFraction: fraction }, now, update);
+      tx.update(ref, update);
+      return { outcome: "cleared", hidden };
     }
     tx.update(ref, { penalty: { ...penalty, task: { ...penalty.task, done } } });
     return { outcome: "progress", done, target: penalty.task.target };

@@ -1,21 +1,30 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { Hl, SystemButton, SystemWindow } from "@/components/system/SystemWindow";
 import { PenaltyQuestWindow } from "@/components/system/windows";
-import { enterPenaltyZone, submitPenaltyProgress, type PenaltyResult } from "@/lib/api";
-import { devClockSkew } from "@/lib/auth";
+import { drinkElixir, enterPenaltyZone, submitPenaltyProgress, type PenaltyResult } from "@/lib/api";
 import type { PenaltyState } from "@/lib/game";
 import { readMuted, usePenaltyAmbience, writeMuted } from "@/lib/penaltySound";
+import { useNow } from "@/lib/useNow";
 
 /**
  * Full-screen Penalty Zone (docs/PLAN.md → §7). Pending: a warning with
  * "Enter", which starts the 4-hour clock. Active: the SURVIVAL quest with a
  * live countdown. XP and stat points stay locked until it is survived.
  */
-export function PenaltyZone({ penalty, onResult }: { penalty: PenaltyState; onResult: (r: PenaltyResult) => void }) {
+export function PenaltyZone({
+  penalty,
+  elixirs = 0,
+  onResult,
+}: {
+  penalty: PenaltyState;
+  /** Elixirs of Life on hand: one lifts the penalty (docs/PLAN.md → §4c). */
+  elixirs?: number;
+  onResult: (r: PenaltyResult) => void;
+}) {
   const [entered, setEntered] = useState(false);
   const [muted, setMuted] = useState(readMuted);
   const [error, setError] = useState<string | null>(null);
@@ -36,6 +45,11 @@ export function PenaltyZone({ penalty, onResult }: { penalty: PenaltyState; onRe
       onResult(r);
     },
     onError: (e) => setError(e instanceof Error ? e.message : "Could not log that."),
+  });
+
+  const lift = useMutation({
+    mutationFn: () => drinkElixir({ kind: "penalty" }),
+    onError: (e) => setError(e instanceof Error ? e.message : "Could not use the Elixir."),
   });
 
   const msLeft = penalty.endsAt === null ? 4 * 3_600_000 : Math.max(0, penalty.endsAt - now);
@@ -92,6 +106,10 @@ export function PenaltyZone({ penalty, onResult }: { penalty: PenaltyState; onRe
           </>
         )}
 
+        {elixirs > 0 && (
+          <SystemButton onClick={() => !lift.isPending && lift.mutate()}>Drink the Elixir of Life ({elixirs})</SystemButton>
+        )}
+
         {error && (
           <p role="alert" className="max-w-sm text-center text-sm text-penalty">
             {error}
@@ -111,14 +129,4 @@ export function PenaltyZone({ penalty, onResult }: { penalty: PenaltyState; onRe
       </main>
     </div>
   );
-}
-
-/** Server-aligned clock: the browser clock plus the emulator's dev offset. */
-function useNow(intervalMs: number): number {
-  const [now, setNow] = useState(() => Date.now() + devClockSkew());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now() + devClockSkew()), intervalMs);
-    return () => clearInterval(id);
-  }, [intervalMs]);
-  return now;
 }

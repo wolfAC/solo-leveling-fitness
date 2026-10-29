@@ -6,6 +6,8 @@ import { useState } from "react";
 
 import { EquipmentIcon } from "@/components/hunter/EquipmentIcon";
 import { HunterGate } from "@/components/hunter/HunterGate";
+import { useNoticeQueue } from "@/components/hunter/NoticeQueue";
+import { Vault } from "@/components/hunter/Vault";
 import { Hl, SystemButton, SystemWindow } from "@/components/system/SystemWindow";
 import { rarityGlow } from "@/components/system/windows";
 import { updateOwnedEquipment } from "@/lib/api";
@@ -21,6 +23,7 @@ export default function InventoryPage() {
  * its exercises and the owned toggle, which shapes tomorrow's quest.
  */
 function Inventory({ hunter }: { hunter: Hunter }) {
+  const notices = useNoticeQueue();
   const [selected, setSelected] = useState<string>(ALL_EQUIPMENT[0].id);
   const [error, setError] = useState<string | null>(null);
   const save = useMutation({
@@ -43,6 +46,8 @@ function Inventory({ hunter }: { hunter: Hunter }) {
       <Link href="/" className="mx-auto w-full max-w-[30rem] text-xs tracking-[0.2em] uppercase opacity-80 hover:opacity-100">
         ← Daily quest
       </Link>
+
+      <Vault hunter={hunter} onNotice={notices.push} />
 
       <SystemWindow title="Inventory" icon="none">
         <ul className="grid grid-cols-4 gap-2" aria-label="Equipment">
@@ -83,6 +88,7 @@ function Inventory({ hunter }: { hunter: Hunter }) {
           {error}
         </p>
       )}
+      {notices.overlay}
     </main>
   );
 }

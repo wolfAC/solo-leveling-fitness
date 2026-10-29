@@ -4,9 +4,11 @@ import { hunterRef, questRef } from "../lib/admin.js";
 import { localDateKey, nextLocalMidnight } from "../lib/time.js";
 import { xpToNext } from "../program/leveling.js";
 import { penaltyTask } from "../program/penalty.js";
+import { planEmergency } from "../program/challenges.js";
 import { nextLoad } from "../program/training.js";
 import type { HunterDoc, PenaltyState, QuestDoc } from "./model.js";
 import { buildQuest, buildRestDay } from "./quests.js";
+import { shieldsOf } from "./rewards.js";
 
 const BATCH = 200;
 
@@ -52,16 +54,20 @@ export async function resetHunter(db: Firestore, uid: string, now: number): Prom
       loads[t.exerciseId] = nextLoad(current, false, t.load.stepKg);
     }
 
+    // Elixir protections (§4c) are used up by the miss they cover.
+    const shields = shieldsOf(hunter);
     if (old?.status === "active") {
       tx.update(oldRef, { status: "failed" });
       missedStreak += 1;
-      streak = 0;
+      if (shields.streak > 0) shields.streak -= 1;
+      else streak = 0;
       if (old.awakeningDay !== null && !awakeningMissForgiven) {
         // Awakening Week forgives the first missed day.
         awakeningMissForgiven = true;
       } else if (!penalty) {
         // One penalty at a time; a second miss doesn't stack another.
-        penalty = issuePenalty(hunter, old.date);
+        if (shields.penalty > 0) shields.penalty -= 1;
+        else penalty = issuePenalty(hunter, old.date);
       }
     }
     // Whole days with no quest at all (the reset was late) count as misses.
@@ -87,6 +93,10 @@ export async function resetHunter(db: Firestore, uid: string, now: number): Prom
       // Adjustments and safety stops apply to one day only.
       nextAdjustments: null,
       safetyStop: null,
+      shields,
+      // Today's Emergency quest, if any (§4d); the app schedules its notification.
+      emergency: planEmergency(hunter.nextResetAt, hunter.program.phase, hunter.program.lowImpact),
+      challenge: null,
     });
   });
 }

@@ -271,7 +271,11 @@ describe("Penalty Zone and Status Check (emulator)", function () {
 
     const target = first.task.target;
     expect(await submitPenaltyProgress(db, uid, { amount: 10 }, enteredAt + 1000)).to.deep.equal({ outcome: "progress", done: 10, target });
-    expect(await submitPenaltyProgress(db, uid, { amount: target }, enteredAt + 2000)).to.deep.equal({ outcome: "cleared" });
+    // Cleared in seconds: also the "Swift Survivor" hidden quest (under half the time).
+    expect(await submitPenaltyProgress(db, uid, { amount: target }, enteredAt + 2000)).to.deep.equal({
+      outcome: "cleared",
+      hidden: [{ id: "swift-survivor", title: "Swift Survivor", box: "random" }],
+    });
 
     const h = await hunter(uid);
     expect(h.penalty).to.equal(null);

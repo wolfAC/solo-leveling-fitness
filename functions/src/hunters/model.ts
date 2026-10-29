@@ -5,6 +5,9 @@ import type { PenaltyTask } from "../program/penalty.js";
 import type { Activity, ProgramState, QuestAdjustments, QuestTask } from "../program/progression.js";
 import type { PaceClass } from "../program/gps.js";
 import type { FirstTimeKey, Verification } from "../program/rewards.js";
+import type { ChallengeExercise, EmergencyQuest, Grade } from "../program/challenges.js";
+import type { HiddenCounters } from "../program/hidden.js";
+import type { BoxType } from "../program/loot.js";
 import type { LoadState, TrainingTask } from "../program/training.js";
 
 export type StatName = "strength" | "agility" | "sense" | "vitality" | "intelligence";
@@ -78,6 +81,65 @@ export interface HunterDoc {
   flagged?: boolean;
   /** Local date of the last weigh-in; the app asks again after 14 days. */
   lastWeighInDate?: string | null;
+
+  // --- Rewards (docs/PLAN.md → §4c, §4d, §6). All maps on this document, so
+  // the transactions that already read it pay nothing extra.
+  wallet?: { gold: number; essence: number };
+  items?: { castleKeys: number; elixirParts: number; elixirs: number };
+  /** Unopened boxes. */
+  boxes?: Record<BoxType, number>;
+  cosmetics?: string[];
+  titles?: string[];
+  /** Elixir protections waiting to be used up by the daily reset. */
+  shields?: { streak: number; penalty: number };
+  overachieve?: { log: number[]; sinceBlessed: number; streak: number; lastDate: string | null };
+  counters?: HiddenCounters;
+  hiddenCleared?: Record<string, { title: string; at: number }>;
+  bestStreak?: number;
+  lastCompletedDate?: string | null;
+  /** Bosses fought to the end (extracted or lost), and beaten ones awaiting Arise. */
+  bosses?: { finished: string[]; defeated: Record<string, { attemptsLeft: number }> };
+  /** Demon Castle: unlocked by a key; `floor` is the highest cleared. */
+  castle?: { unlocked: boolean; floor: number };
+  challenge?: ChallengeState | null;
+  emergency?: (EmergencyQuest & { status: "open" | "done" }) | null;
+  activeRaids?: number;
+}
+
+export type ChallengeKind = "boss" | "castle" | "emergency";
+
+/** One timed, camera-verified set in progress. */
+export interface ChallengeState {
+  kind: ChallengeKind;
+  /** Boss id, castle floor number or the emergency's start time. */
+  ref: string;
+  exercise: ChallengeExercise;
+  reps: number;
+  startedAt: number;
+  endsAt: number;
+}
+
+/** `hunters/{uid}/shadows/{id}`. */
+export interface ShadowDoc {
+  name: string;
+  grade: Grade;
+  level: number;
+  power: number;
+  /** Boss id or "castle-<floor>". */
+  source: string;
+  createdAt: number;
+  raidId: string | null;
+}
+
+/** `hunters/{uid}/raids/{id}`: times are server-set; claiming early is refused. */
+export interface RaidDoc {
+  dungeonId: string;
+  shadowIds: string[];
+  power: number;
+  startedAt: number;
+  endsAt: number;
+  status: "active" | "claimed";
+  reward: { gold: number; essence: number } | null;
 }
 
 export interface QuestTaskState extends QuestTask, Partial<Omit<TrainingTask, keyof QuestTask>> {
@@ -122,6 +184,8 @@ export interface QuestDoc {
   /** "rest" is a safety-stop day: no tasks, never a miss. */
   status: "active" | "completed" | "failed" | "rest";
   feedbackSubmitted: boolean;
+  /** Set once the Overachievement box for this day has been given. */
+  overachieved?: boolean;
   xpEarned: number;
   createdAt: number;
   completedAt: number | null;
