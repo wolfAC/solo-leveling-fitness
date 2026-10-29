@@ -61,6 +61,9 @@ export interface Hunter {
   activeRaids?: number;
   recentPain?: { date: string; chips: string[] }[];
   country?: string | null;
+  nearbyEnabled?: boolean;
+  blocked?: string[];
+  partyId?: string | null;
   ranked?: { xp: number; day: { date: string; xp: number }; week: { id: string; xp: number } };
   shadowPower?: number;
   overachieve?: { log: number[]; sinceBlessed: number; streak: number; lastDate: string | null };
@@ -351,4 +354,32 @@ export function countryName(code: string): string {
   } catch {
     return code;
   }
+}
+
+/** Preset messages, mirrored from functions/src/program/party.ts (§4e: no free text). */
+export const PRESET_MESSAGES: Record<string, string> = {
+  "run-tomorrow": "Run together tomorrow, 6 am?",
+  "leg-day": "Gym-free leg day?",
+  "good-work": "Good work, Hunter.",
+  "party-up": "Want to form a party?",
+  "goal-push": "Let's finish the party goal.",
+};
+
+export interface Party {
+  leader: string;
+  members: string[];
+  names: Record<string, string>;
+  ranks: Record<string, Rank>;
+  invites: string[];
+  goal: { exercise: ChallengeExercise; target: number; progress: Record<string, number>; total: number; expiresAt: number; done: boolean } | null;
+}
+
+export interface InboxItem {
+  id: string;
+  kind: "message" | "invite";
+  fromUid: string;
+  fromName: string;
+  messageId?: string;
+  partyId?: string;
+  at: number;
 }

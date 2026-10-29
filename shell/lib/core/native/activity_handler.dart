@@ -57,6 +57,8 @@ class ActivityHandler {
         case BridgeEventType.proximityCountStop:
           await _proximity?.cancel();
           _proximity = null;
+        case BridgeEventType.locationOnce:
+          await _locationOnce(event.payload['requestId']);
       }
     } catch (e, st) {
       logger.error('Activity ${event.eventType} failed', error: e, stackTrace: st);
@@ -182,6 +184,25 @@ class ActivityHandler {
     } catch (e) {
       logger.warning('Health access unavailable: $e');
     }
+  }
+
+  // --- Nearby: one coarse-enough fix, on request ---
+
+  Future<void> _locationOnce(Object? requestId) async {
+    Map<String, Object?> payload;
+    if (!await _ensureLocationPermission()) {
+      payload = {'error': 'Location permission is off.'};
+    } else {
+      // Low accuracy is enough: the server only keeps a ~5 km cell.
+      final p = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(accuracy: LocationAccuracy.low),
+      );
+      payload = {'lat': p.latitude, 'lng': p.longitude, 'acc': p.accuracy};
+    }
+    await bridgeService.sendEvent(BridgeEvent.outbound(
+      eventType: BridgeEventType.locationResult,
+      payload: {...payload, 'requestId': requestId},
+    ));
   }
 
   // --- Proximity push-ups ---

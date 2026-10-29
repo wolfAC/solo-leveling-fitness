@@ -6,7 +6,7 @@ import { useEffect } from "react";
 
 import { firebase } from "@/lib/firebase";
 import type { BoardEntry } from "@/lib/api";
-import type { Hunter, Quest, Raid, Shadow, WeighIn } from "@/lib/game";
+import type { Hunter, InboxItem, Party, Quest, Raid, Shadow, WeighIn } from "@/lib/game";
 
 /**
  * Live Firestore document mirrored into the query cache. The listener is the
@@ -122,4 +122,17 @@ export function useBoard(id: string | null) {
       return snap.exists() ? (snap.data() as Board) : null;
     },
   });
+}
+
+/** The hunter's party, live; members may read it (firestore.rules). */
+export function useParty(partyId: string | null | undefined) {
+  return useLiveDoc<Party>(["party", partyId], partyId ? `parties/${partyId}` : null);
+}
+
+/** Preset messages and party invites, newest first. */
+export function useInbox(uid: string | null) {
+  return useLiveList<InboxItem>(
+    ["inbox", uid],
+    uid ? () => query(collection(firebase().db, `hunters/${uid}/inbox`), orderBy("at", "desc"), limit(20)) : null,
+  );
 }

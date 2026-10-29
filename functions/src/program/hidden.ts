@@ -19,7 +19,9 @@ type Condition =
   | { type: "statusChecks"; gte: number }
   | { type: "emergencies"; gte: number }
   | { type: "shadows"; gte: number }
-  | { type: "castleFloor"; gte: number };
+  | { type: "castleFloor"; gte: number }
+  | { type: "partyRuns"; gte: number }
+  | { type: "partyWithHigherRank" };
 
 export interface HiddenQuest {
   id: string;
@@ -49,6 +51,7 @@ export interface HiddenCounters {
   shadows: number;
   castleFloor: number;
   trialsPassed: number;
+  partyRuns: number;
 }
 
 /** What just happened, from the callable that is checking. */
@@ -61,6 +64,8 @@ export interface HiddenEvent {
   penaltyFraction?: number;
   /** A quest just completed this many days after the last completed one. */
   daysSinceLastQuest?: number;
+  /** A party run just matched with a higher-ranked member. */
+  partyWithHigherRank?: boolean;
 }
 
 export const emptyCounters = (): HiddenCounters => ({
@@ -73,6 +78,7 @@ export const emptyCounters = (): HiddenCounters => ({
   shadows: 0,
   castleFloor: 0,
   trialsPassed: 0,
+  partyRuns: 0,
 });
 
 function met(c: Condition, s: HiddenCounters, e: HiddenEvent): boolean {
@@ -101,6 +107,10 @@ function met(c: Condition, s: HiddenCounters, e: HiddenEvent): boolean {
       return s.shadows >= c.gte;
     case "castleFloor":
       return s.castleFloor >= c.gte;
+    case "partyRuns":
+      return s.partyRuns >= c.gte;
+    case "partyWithHigherRank":
+      return e.partyWithHigherRank === true;
   }
 }
 

@@ -1,16 +1,17 @@
-import type { Firestore } from "firebase-admin/firestore";
+import { FieldValue, type Firestore } from "firebase-admin/firestore";
 import { HttpsError } from "firebase-functions/v2/https";
 import type { Schema } from "jsonschema";
 
-import { hunterRef, questRef } from "../lib/admin.js";
+import { hunterRef, partyRef, questRef } from "../lib/admin.js";
 import { localHour } from "../lib/time.js";
 import { validate } from "../lib/validate.js";
+import { noteEarly } from "../program/hidden.js";
 import { addXp, rankForLevel, xpToNext, type Rank } from "../program/leveling.js";
+import { bonusObjectiveOpen, isOverachieved, overachieveBlock, overachievementBox, type BoxType } from "../program/loot.js";
+import { goalContribution, type PartyDoc } from "../program/party.js";
+import { addRankedXp, emptyRankState } from "../program/ranking.js";
 import { checkRepTiming } from "../program/reps.js";
 import { FIRST_TIME_BONUS, questCompleteXp, taskXp, type FirstTimeKey, type Verification } from "../program/rewards.js";
-import { noteEarly } from "../program/hidden.js";
-import { addRankedXp, emptyRankState } from "../program/ranking.js";
-import { bonusObjectiveOpen, isOverachieved, overachieveBlock, overachievementBox, type BoxType } from "../program/loot.js";
 import { checkLoad, exerciseById, newlyUnlocked, nextLoad, type Rarity } from "../program/training.js";
 import type { HunterDoc, QuestDoc, RunRecord } from "./model.js";
 import { assertNoPenalty } from "./penalty.js";
@@ -70,6 +71,8 @@ export interface ProgressResult {
   box: BoxType | null;
   /** Hidden quests this report cleared. */
   hidden: ClearedHidden[];
+  /** Progress on the party's shared goal, when this report counted toward it. */
+  partyGoal: { total: number; target: number; completed: boolean } | null;
 }
 
 /** Logs reps or distance against today's quest and awards XP on the server. */
@@ -119,6 +122,9 @@ export async function applyProgress(db: Firestore, uid: string, report: Progress
     const hunter = hSnap.data() as HunterDoc;
     const quest = qSnap.data() as QuestDoc | undefined;
     assertNoPenalty(hunter);
+    // The party goal (§4e) is read now: every read must come before the first write.
+    const pRef = hunter.partyId ? partyRef(db, hunter.partyId) : null;
+    const party = pRef ? ((await tx.get(pRef)).data() as PartyDoc | undefined) : undefined;
 
     if (!quest || report.date !== hunter.currentQuestDate) {
       throw new HttpsError("failed-precondition", "Only today's quest can be updated.");
@@ -250,6 +256,23 @@ export async function applyProgress(db: Firestore, uid: string, report: Progress
     const unlockedEquipment = { ...(hunter.unlockedEquipment ?? {}) };
     for (const item of unlocked) unlockedEquipment[item.id] = now;
 
+    // Logged reps count toward the party's shared goal; finishing it gives every member a Random Box.
+    const contribution = pRef ? goalContribution(party, uid, task.id, added, now) : null;
+    if (pRef && contribution) {
+      tx.update(pRef, { goal: contribution.goal });
+      if (contribution.completed) {
+        for (const member of party!.members) {
+          if (member === uid) {
+            const boxes = { ...((update.boxes as Record<BoxType, number> | undefined) ?? boxesOf(hunter)) };
+            boxes.random += 1;
+            update.boxes = boxes;
+          } else {
+            tx.update(hunterRef(db, member), { "boxes.random": FieldValue.increment(1) });
+          }
+        }
+      }
+    }
+
     const hidden = settleHidden(
       hunter,
       counters,
@@ -302,6 +325,7 @@ export async function applyProgress(db: Firestore, uid: string, report: Progress
       unlocked: unlocked.map(({ id, label, rarity }) => ({ id, label, rarity })),
       nextKg,
       bonusObjective: !blocked && !quest.overachieved && bonusObjectiveOpen(quest.tasks),
+      partyGoal: contribution ? { total: contribution.goal.total, target: contribution.goal.target, completed: contribution.completed } : null,
       box,
       hidden,
     };

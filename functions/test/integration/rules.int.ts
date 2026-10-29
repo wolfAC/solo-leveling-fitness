@@ -22,6 +22,11 @@ describe("firestore.rules (emulator)", function () {
       await setDoc(doc(db, "leaderboard/global"), { entries: [] });
       await setDoc(doc(db, "rankings/alice"), { power: 1 });
       await setDoc(doc(db, "rankingSnapshots/2026-W44"), { global: {} });
+      await setDoc(doc(db, "parties/p1"), { leader: "alice", members: ["alice", "bob"] });
+      await setDoc(doc(db, "presence/bob"), { geohash5: "tdr1v" });
+      await setDoc(doc(db, "partyRuns/p1_2026-11-02"), { tracks: {} });
+      await setDoc(doc(db, "reports/r1"), { reporter: "alice" });
+      await setDoc(doc(db, "hunters/alice/inbox/m1"), { fromUid: "bob" });
     });
   });
 
@@ -59,5 +64,17 @@ describe("firestore.rules (emulator)", function () {
     await assertFails(getDoc(doc(db, "rankingSnapshots/2026-W44")));
     await assertFails(setDoc(doc(db, "leaderboard/global"), { entries: [] }));
     await assertFails(setDoc(doc(db, "rankings/alice"), { power: 999_999 }));
+  });
+
+  it("shows a party to its members only, and keeps presence, tracks and reports server-side", async () => {
+    const alice = env.authenticatedContext("alice").firestore();
+    await assertSucceeds(getDoc(doc(alice, "parties/p1")));
+    await assertSucceeds(getDoc(doc(alice, "hunters/alice/inbox/m1")));
+    await assertFails(getDoc(doc(env.authenticatedContext("carol").firestore(), "parties/p1")));
+    await assertFails(getDoc(doc(alice, "presence/bob")));
+    await assertFails(getDoc(doc(alice, "partyRuns/p1_2026-11-02")));
+    await assertFails(getDoc(doc(alice, "reports/r1")));
+    await assertFails(setDoc(doc(alice, "parties/p1"), { leader: "alice", members: ["alice"] }));
+    await assertFails(setDoc(doc(alice, "presence/alice"), { geohash5: "tdr1v" }));
   });
 });

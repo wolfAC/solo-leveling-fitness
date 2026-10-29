@@ -88,7 +88,12 @@ function SignInNotice() {
         </p>
       )}
       {usingEmulators && (
-        <SystemButton onClick={() => devSignIn().catch((e: Error) => setError(e.message))}>
+        <SystemButton
+          onClick={() =>
+            // ?devUser=name signs in a different test hunter, e.g. a second "phone" for parties.
+            devSignIn(new URLSearchParams(window.location.search).get("devUser") ?? undefined).catch((e: Error) => setError(e.message))
+          }
+        >
           Dev: sign in as test hunter
         </SystemButton>
       )}

@@ -62,6 +62,7 @@ export interface ProgressResult {
   bonusObjective: boolean;
   box: BoxType | null;
   hidden: ClearedHidden[];
+  partyGoal: { total: number; target: number; completed: boolean } | null;
 }
 
 export type BoxType = "random" | "blessed";
@@ -196,6 +197,36 @@ export interface MyRank {
 export const getMyRank = call<Record<string, never>, MyRank>("getMyRank");
 export const setCountry = call<{ country: string }, { country: string }>("setCountry");
 export const devRefreshBoards = call<Record<string, never>, { boards: string[] }>("devRefreshBoards");
+
+export type DistanceBand = "< 5 km" | "< 10 km" | "< 15 km";
+
+export interface NearbyHunter {
+  uid: string;
+  displayName: string;
+  rank: Rank;
+  level: number;
+  title: string | null;
+  phase: number;
+  band: DistanceBand;
+}
+
+export interface PartyRunResult extends CardioResult {
+  partners: { uid: string; name: string }[];
+  bonusXp: number;
+  partyHidden: ClearedHidden[];
+}
+
+export const setNearby = call<{ enabled: boolean }, { enabled: boolean }>("setNearby");
+export const updatePresence = call<{ lat: number; lng: number; acc?: number }, { ok: true }>("updatePresence");
+export const getNearbyHunters = call<Record<string, never>, NearbyHunter[]>("getNearbyHunters");
+export const sendPresetMessage = call<{ toUid: string; messageId: string }, { ok: true }>("sendPresetMessage");
+export const blockHunter = call<{ uid: string }, { blocked: string[] }>("blockHunter");
+export const reportHunter = call<{ uid: string; reason: string }, { ok: true }>("reportHunter");
+export const sendPartyInvite = call<{ toUid: string }, { partyId: string }>("sendPartyInvite");
+export const respondInvite = call<{ partyId: string; accept: boolean }, { joined: boolean }>("respondInvite");
+export const leaveParty = call<Record<string, never>, { left: boolean }>("leaveParty");
+export const setPartyGoal = call<{ exercise: "pushups" | "squats" | "situps"; target: number }, unknown>("setPartyGoal");
+export const submitPartyRun = call<TrackInput & { date: string; taskId: string }, PartyRunResult>("submitPartyRun");
 
 export const allocateStats = call<{ stat: StatName; points: number }, Record<StatName, number>>("allocateStats");
 

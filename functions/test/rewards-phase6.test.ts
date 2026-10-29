@@ -133,8 +133,9 @@ describe("hidden quests", () => {
       shadows: 10,
       castleFloor: 10,
       trialsPassed: 1,
+      partyRuns: 5,
     };
-    const event = { localHour: 22, runKm: 3.2, penaltyFraction: 0.3, daysSinceLastQuest: 8 };
+    const event = { localHour: 22, runKm: 3.2, penaltyFraction: 0.3, daysSinceLastQuest: 8, partyWithHigherRank: true };
     const first = newlyCleared(counters, event, {});
     expect(first.map((q) => q.id).sort()).to.deep.equal(HIDDEN_QUESTS.map((q) => q.id).sort());
     const cleared = Object.fromEntries(first.map((q) => [q.id, 1]));

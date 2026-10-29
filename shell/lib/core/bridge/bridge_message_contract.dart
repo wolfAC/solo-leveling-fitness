@@ -108,6 +108,12 @@ class BridgeMessageContract {
     BridgeEventType.proximityCountStart: {},
     BridgeEventType.proximityCountStop: {},
     BridgeEventType.proximityRep: {},
+    BridgeEventType.locationOnce: {
+      'requestId': String,
+    },
+    BridgeEventType.locationResult: {
+      'requestId': String,
+    },
   };
 
   /// Validates an **inbound** (web→app) event. Checks run in a fixed,

@@ -237,6 +237,11 @@ class BridgeEventType {
   static const proximityCountStop = 'PROXIMITY_COUNT_STOP';
   static const proximityRep = 'PROXIMITY_REP';
 
+  /// Web→native `{requestId}` → `LOCATION_RESULT {requestId, lat, lng, acc}`.
+  /// Only the server sees the fix; it keeps the ~5 km cell (§4e).
+  static const locationOnce = 'LOCATION_ONCE';
+  static const locationResult = 'LOCATION_RESULT';
+
   /// Every type this bridge recognizes. `BridgeMessageContract` rejects
   /// anything not in this set.
   static const Set<String> known = {
@@ -266,6 +271,8 @@ class BridgeEventType {
     proximityCountStart,
     proximityCountStop,
     proximityRep,
+    locationOnce,
+    locationResult,
   };
 }
 

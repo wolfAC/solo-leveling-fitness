@@ -116,6 +116,14 @@ export interface HunterDoc {
   shadowPower?: number;
   /** Last getMyRank result, cached for an hour. */
   myRank?: MyRank | null;
+
+  // --- Nearby and parties (docs/PLAN.md → §4e) ---
+  nearbyEnabled?: boolean;
+  /** Hunters this one blocked; checked both ways. */
+  blocked?: string[];
+  partyId?: string | null;
+  /** Preset messages sent today, for the daily and per-pair limits. */
+  messageLog?: { date: string; count: number; lastTo: Record<string, number> };
 }
 
 export type ChallengeKind = "boss" | "castle" | "emergency";

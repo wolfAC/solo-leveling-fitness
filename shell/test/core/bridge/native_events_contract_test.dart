@@ -41,6 +41,7 @@ void main() {
     expect(check(web(BridgeEventType.runTrackStop, {'requestId': 'r4'})), isNull);
     expect(check(web(BridgeEventType.proximityCountStart, {})), isNull);
     expect(check(web(BridgeEventType.proximityCountStop, {})), isNull);
+    expect(check(web(BridgeEventType.locationOnce, {'requestId': 'r5'})), isNull);
   });
 
   test('rejects requests missing their fields', () {

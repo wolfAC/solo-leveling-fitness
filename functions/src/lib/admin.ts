@@ -18,3 +18,5 @@ export const weighInRef = (db: Firestore, uid: string, date: string) =>
 export const shadowsCol = (db: Firestore, uid: string) => hunterRef(db, uid).collection("shadows");
 
 export const raidsCol = (db: Firestore, uid: string) => hunterRef(db, uid).collection("raids");
+
+export const partyRef = (db: Firestore, id: string) => db.collection("parties").doc(id);

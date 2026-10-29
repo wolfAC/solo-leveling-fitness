@@ -70,7 +70,7 @@ The app is built one phase at a time. **Each phase ends with something that runs
 | 5 | Training depth | **Done** (2026-10-29) |
 | 6 | Shadows and rewards | **Done** (2026-10-29) |
 | 7 | Hunter rankings | **Done** (2026-10-29) |
-| 8 | Nearby hunters and parties | — |
+| 8 | Nearby hunters and parties | **Built** (2026-10-29); the two-phone party run waits on the phase 3 deploy |
 | 9 | Launch | — |
 
 ### Phase 0: Foundation (done)
@@ -265,6 +265,20 @@ The app is built one phase at a time. **Each phase ends with something that runs
   - The nearby tests pass.
   - No exact coordinates are ever stored.
   - Two phones complete a party run together.
+- **Progress (2026-10-29):**
+  - **Presence:** `setNearby` is opt-in and refused under 18; turning it off deletes presence. `updatePresence` turns one fix into a geohash-5 cell and drops the fix. `presence/{uid}` holds only the cell, the card fields, the block list and `lastSeen` / `expiresAt` (30 minutes). Clients can't read it.
+  - **Design change, distance bands:** with only ~5 km cells stored, "< 2 km" can't be told honestly. Bands are "< 5 km", "< 10 km" and "< 15 km", from the distance between cell centres, and the search covers the cell and its 8 neighbours (one `in` query).
+  - **Safety:** blocks work both ways (the list is copied into presence). A report files `reports/{id}` and blocks. Messages are preset phrases only, at most 10 a day and one an hour to the same hunter, and only to someone currently nearby.
+  - **Parties:** invites go to nearby hunters only; a party holds up to 4 including pending invites, and the lead passes on when the leader leaves. Members can read `parties/{id}` (rules); invites and messages arrive in `hunters/{uid}/inbox`.
+  - **Party goals:** the leader sets a 48-hour target (100–2,000 push-ups, squats or sit-ups). Reps that daily quests actually store count toward it, inside the same `applyProgress` transaction. Completing it gives every member a Random Box.
+  - **Party runs:** `submitPartyRun` logs the run like any cardio, then compares it with the other members' runs that day: start within 10 minutes, ≥ 70% shared time, median gap < 50 m (`program/party.ts`). Each pair is paid +50% of the cardio task's XP, once, and the earlier runner gets it too. The bonus is not ranked XP. Browser runs don't qualify.
+  - **Design change, party-run tracks:** the overlap check needs real points, so each member's run (thinned to ≤ 300 points) is kept in `partyRuns/{party}_{date}` for 24 hours. No client can read it, and `expiresAt` drives a TTL. Presence never holds coordinates.
+  - **Hidden quests:** "Party Hunter" (5 party runs) and "Learning from the Best" (a party run with a higher rank); the public count is now 17.
+  - **Shell:** `LOCATION_ONCE` → `LOCATION_RESULT` (low accuracy is enough).
+  - **Screens:** `/nearby` (opt-in explainer, filters, cards with band, preset messages, invite, block, report, inbox with invite answers) and `/party` (members, goal progress per member, goal setting, party run).
+  - **At deploy:** add Firestore TTL policies on `presence.expiresAt` and `partyRuns.expiresAt` (`gcloud firestore fields ttls update expiresAt --collection-group=presence --enable-ttl`, and the same for `partyRuns`).
+  - **Checks:** unit tests (geohash against the reference, cells, bands, overlap: side by side, late start, different route, short tag-along). Emulator tests: adults only, opt-out deletes, presence has no coordinates (checked field by field), bands, far, stale and blocked hunters hidden both ways, message limits, report and block, party size and leader handover, goal completion with boxes for both, party run paid once to both and kept with a 24-hour expiry. Rules tests: parties are member-only; presence, tracks and reports are server-only. The browser playthrough used two signed-in hunters (`?devUser=`) through opt-in, bands, message, invite and accept, and the goal, with no errors.
+  - **Waiting:** two real phones completing a party run (needs the phase 3 deploy and the shell).
 
 ### Phase 9: Launch
 - **Builds:**

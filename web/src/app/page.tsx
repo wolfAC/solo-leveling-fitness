@@ -194,6 +194,8 @@ function Dashboard({ uid, hunter }: { uid: string; hunter: Hunter }) {
           ["/rankings/", "Rankings"],
           ["/army/", "Army"],
           ["/quests/", "Quests"],
+          ["/nearby/", "Nearby"],
+          ["/party/", "Party"],
           ["/castle/", "Castle"],
           ["/inventory/", "Inventory"],
           ["/gear/", "Gear"],

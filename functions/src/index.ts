@@ -10,6 +10,21 @@ import { arise as extract, startChallenge as challenge, submitChallenge as finis
 import { submitFeedback as checkStatus, trackGearClick as logGearClick } from "./hunters/feedback.js";
 import { enterPenaltyZone as enterZone, expirePenalties, submitPenaltyProgress as logPenalty } from "./hunters/penalty.js";
 import { submitQuestProgress as logProgress } from "./hunters/progress.js";
+import {
+  blockHunter as block,
+  getNearbyHunters as nearby,
+  reportHunter as report,
+  sendPresetMessage as message,
+  setNearby as optIn,
+  updatePresence as presence,
+} from "./hunters/nearby.js";
+import {
+  leaveParty as leave,
+  respondInvite as respond,
+  sendPartyInvite as invite,
+  setPartyGoal as goal,
+  submitPartyRun as partyRun,
+} from "./hunters/party.js";
 import { closeWeek, getMyRank as myRank, refreshLeaderboard, setCountry as chooseCountry } from "./hunters/ranking.js";
 import { resetHunter, runDailyReset } from "./hunters/reset.js";
 import { allocateStats as allocate } from "./hunters/stats.js";
@@ -114,6 +129,30 @@ export const refreshLeaderboards = onSchedule({ schedule: "every 10 minutes", ma
 export const weeklyRankingClose = onSchedule({ schedule: "0 0 * * 1", timeZone: "Etc/UTC", maxInstances: 1 }, async () => {
   await closeWeek(adminDb(), Date.now());
 });
+
+// --- Nearby hunters and parties (docs/PLAN.md → §4e) ---
+
+const withNow =
+  <T>(fn: (db: ReturnType<typeof adminDb>, uid: string, data: unknown, now: number) => Promise<T>) =>
+  async (uid: string, request: { data: unknown }) => {
+    const db = adminDb();
+    return fn(db, uid, request.data, await serverNow(db));
+  };
+
+export const setNearby = signedInCall("setNearby", async (uid, request) => optIn(adminDb(), uid, request.data));
+export const updatePresence = signedInCall("updatePresence", withNow(presence));
+export const getNearbyHunters = signedInCall("getNearbyHunters", async (uid) => {
+  const db = adminDb();
+  return nearby(db, uid, await serverNow(db));
+});
+export const sendPresetMessage = signedInCall("sendPresetMessage", withNow(message));
+export const blockHunter = signedInCall("blockHunter", async (uid, request) => block(adminDb(), uid, request.data));
+export const reportHunter = signedInCall("reportHunter", withNow(report));
+export const sendPartyInvite = signedInCall("sendPartyInvite", withNow(invite));
+export const respondInvite = signedInCall("respondInvite", async (uid, request) => respond(adminDb(), uid, request.data));
+export const leaveParty = signedInCall("leaveParty", async (uid) => leave(adminDb(), uid));
+export const setPartyGoal = signedInCall("setPartyGoal", withNow(goal));
+export const submitPartyRun = signedInCall("submitPartyRun", withNow(partyRun));
 
 export const allocateStats = signedInCall("allocateStats", async (uid, request) => allocate(adminDb(), uid, request.data));
 
