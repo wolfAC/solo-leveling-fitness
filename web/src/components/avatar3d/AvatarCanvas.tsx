@@ -132,7 +132,7 @@ export function AvatarCanvas(props: AvatarCanvasProps) {
             <Driver visibleRef={visible} fps={saver ? 20 : FPS} onSlow={() => setLowDpr(true)} />
             <Framing heightCm={heightCm} showGrid={showGrid} flame={Boolean(props.auraColors)} />
             <Lights rank={r} />
-            {showGrid && <Grid />}
+            {showGrid && <Grid heightCm={heightCm} />}
             <Turntable yawRef={yaw} interactive={interactive} spin={prefs.avatarSpin} emote={props.emote}>
               <AvatarModel
                 appearance={appearance}
@@ -292,9 +292,12 @@ function Turntable({
   return <group ref={g}>{children}</group>;
 }
 
-/** Faint cyan floor grid (25 cm squares) and a fixed 175 cm reference post. */
-function Grid() {
+/** Faint cyan floor grid (25 cm squares) and a height post that tops out level with the hunter's head. */
+function Grid({ heightCm }: { heightCm: number }) {
   const parts = useMemo(() => {
+    // The same scale as the model (1.76 units at 175 cm), so the post's top meets the head.
+    const top = 1.76 * heightScale(heightCm);
+    const step = 0.25 * (1.76 / 1.75);
     const grid = new THREE.GridHelper(3, 12, "#5ecbfa", "#5ecbfa");
     const gm = grid.material as THREE.LineBasicMaterial;
     gm.transparent = true;
@@ -311,9 +314,9 @@ function Grid() {
       geos.push(g);
       post.add(new THREE.Mesh(g, mat));
     };
-    bar(0.008, 1.75, 0.875);
-    for (let y = 0.25; y < 1.75; y += 0.25) bar(0.04, 0.004, y, 0.016);
-    bar(0.11, 0.008, 1.75, 0.03);
+    bar(0.008, top, top / 2);
+    for (let y = step; y < top - 0.05; y += step) bar(0.04, 0.004, y, 0.016);
+    bar(0.11, 0.008, top, 0.03);
 
     const canvas = document.createElement("canvas");
     canvas.width = 256;
@@ -323,17 +326,17 @@ function Grid() {
       ctx.font = "600 56px ui-sans-serif, system-ui, sans-serif";
       ctx.fillStyle = "#bfefff";
       ctx.textBaseline = "middle";
-      ctx.fillText("175 cm", 8, 50);
+      ctx.fillText(`${Math.round(heightCm)} cm`, 8, 50);
     }
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     const sm = new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false });
     const label = new THREE.Sprite(sm);
     label.scale.set(0.3, 0.1125, 1);
-    label.position.set(-0.01, 1.84, 0);
+    label.position.set(-0.01, top + 0.09, 0);
     post.add(label);
     return { grid, post, dispose: () => [gm, mat, tex, sm, grid.geometry, ...geos].forEach((d) => d.dispose()) };
-  }, []);
+  }, [heightCm]);
   useEffect(() => () => parts.dispose(), [parts]);
   return (
     <>

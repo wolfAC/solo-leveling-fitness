@@ -183,8 +183,8 @@ export const TRIALS: Record<number, { label: string; distanceKm: number }> = {
   5: { label: "Run 5 km in under 30 minutes", distanceKm: 5 },
   6: { label: "Run 10 km", distanceKm: 10 },
 };
-const PHASE_MIN_LEVEL: Record<number, number> = { 2: 6, 3: 11, 4: 21, 5: 36, 6: 51, 7: 71 };
-const TRIAL_MIN_DAYS = 10;
+export const PHASE_MIN_LEVEL: Record<number, number> = { 2: 6, 3: 11, 4: 21, 5: 36, 6: 51, 7: 71 };
+export const TRIAL_MIN_DAYS = 10;
 
 /** Days between monthly body checks (height and weight); mirrors functions BODY_CHECK_DAYS. */
 export const BODY_CHECK_DAYS = 30;
