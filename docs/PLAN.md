@@ -73,6 +73,7 @@ The app is built one phase at a time. **Each phase ends with something that runs
 | 7 | Hunter rankings | **Done** (2026-10-29) |
 | 8 | Nearby hunters and parties | **Built** (2026-10-29); the two-phone party run waits on the phase 3 deploy |
 | 9 | Launch | **Built** (2026-10-29); store submissions and the prod deploy wait on the user's accounts (docs/LAUNCH.md) |
+| 10 | 3D avatar and monthly body check | **Built** (2026-10-30); a VRoid/VRM model and the low-end Android check are still to do |
 
 ### Phase 0: Foundation (done)
 - **Built:**
@@ -298,6 +299,134 @@ The app is built one phase at a time. **Each phase ends with something that runs
     - `docs/LAUNCH.md` holds the store copy, the App Store privacy labels, the Play data safety answers, the review notes and the deploy order.
   - **Waiting on the user:** the trademark decision (docs/LAUNCH.md §2), and everything phase 3 waits on. Also the Apple and Google developer accounts, a contact email, the iOS capabilities in Xcode, and the store submissions.
 
+### Phase 10: 3D avatar and monthly body check
+**Goal:** the hunter becomes a 3D character that looks like the player. They style it themselves, and its body follows their real height and weight. A monthly body check keeps it, the BMI and the plan up to date.
+
+- **Look and tech:**
+  - An anime-style character that fits the manhwa, rendered with three.js through `@react-three/fiber` and `@react-three/drei`.
+  - The character is a VRM model, loaded with `@pixiv/three-vrm`, which gives hair physics through spring bones, eye and expression controls, and a standard skeleton.
+  - The 3D code is lazy-loaded, only on the screens that show the avatar.
+- **Art pipeline:**
+  - Two base bodies, built in VRoid Studio (free, and commercial use of your own model is allowed). The player picks one in the editor; the choice isn't tied to the optional sex answer.
+  - In Blender, add three shape keys to each base: `lean`, `heavy` and `muscle`.
+  - Hairstyles (about 8) and facial hair (none plus about 5) are separate meshes attached to the head bone, so any hair works on either body.
+  - Compress with meshopt. The size budget is ≤ 1.5 MB per base body and ≤ 150 kB per hair piece, so the first avatar load stays under 2.5 MB.
+  - A service worker caches the assets, as with the MediaPipe model (§7b).
+  - **Alternative if VRoid's look doesn't fit:** commission the base bodies with shape keys, about $300–800 one-off.
+- **What the player chooses** (the Appearance editor):
+  - Hairstyle, facial hair, hair colour and eye colour, as the request asked.
+  - Skin tone and base body, so every player can make themselves.
+
+  Colours come from a curated palette plus a custom picker, and are stored as hex. A live 3D preview can be dragged to turn the model round.
+- **What the player does not choose (it comes from their data):**
+  - **Height:** the model is scaled by `heightCm / 175`. It stands on a grid with a fixed reference marker so tall and short hunters look different, and the camera reframes to fit.
+  - **Build from BMI:** the body shape follows the WHO bands already used in onboarding.
+
+    | BMI | Build | Shape keys |
+    |---|---|---|
+    | < 18.5 | Lean | `lean` from 0 at 18.5 up to 1 at 15 |
+    | 18.5–24.9 | Fit | both 0 |
+    | 25–29.9 | Heavier | `heavy` from 0 at 25 up to 0.5 at 30 |
+    | ≥ 30 | Heaviest | `heavy` from 0.5 at 30 up to 1 at 40 |
+
+    The keys blend continuously, so the body changes a little with each update instead of jumping between three fixed models.
+  - **Muscle definition from training:** `muscle` grows with STR and VIT stats and with rank, so the avatar gets visibly fitter as the player levels up, on top of whatever their real build is.
+  - **Wording:** the editor and notices say "lean / fit / heavier build", never "fat", and the body is never shown as a warning or punishment.
+- **Rank evolution, kept from the 2D avatar:**
+  - The 5 stages become outfits: E-rank tracksuit → D → C → B hunter gear → S-rank Monarch armour.
+  - The aura becomes a particle and shader effect around the model that grows stronger with rank. The shadow-purple flames appear from B rank.
+- **Animation:**
+  - A breathing idle loop.
+  - A level-up pose, and a rank-up pose when an outfit changes.
+  - The free Mixamo animations can be retargeted to the VRM skeleton.
+  - Rendering runs at a 30 fps cap and pauses when the avatar is off screen.
+- **Monthly body check:** this replaces the 2-week re-weigh (§4).
+  - **The prompt:** 30 days after the last check, a System notice asks: "[Monthly status check: measure your height and weight.]"
+    - It shows on the home screen and as a local notification.
+    - It stays until it's answered, with no penalty for answering late.
+    - A weigh-in can still be logged at any time between checks.
+  - **What it updates:** `logBodyCheck {heightCm, weightKg}` saves `bodyChecks/{YYYY-MM}`, updates `profile.heightCm` / `weightKg`, recalculates BMI, the band and the plan, and returns the new build so the avatar updates on screen.
+  - **The reveal:** a short "Status update" notice shows the old and new avatar side by side with the BMI change.
+  - **Typo guards:**
+    - Weight changes over 15 kg are refused, as now.
+    - Height can change by at most ±3 cm for adults; under 18 it can rise by up to 6 cm and fall by up to 2 cm, since teenagers grow.
+- **Privacy:** height, weight and build are health data.
+  - Other hunters see your appearance (hair, colours, outfit, aura) on a **standard fit build at standard height**.
+  - Your real build is shown to them only if you turn on "Show my build to others" in Settings. It is off by default.
+  - `rankings/{uid}` copies the appearance and, only when opted in, the build band. It never holds height or weight.
+  - Update the privacy policy (`/privacy`) and the store privacy answers (docs/LAUNCH.md) when this ships.
+- **Fallback:** if WebGL is missing or the device is weak (`navigator.deviceMemory` < 3, or frame times stay above 50 ms), the app uses the 2D SVG avatar, tinted with the chosen hair and eye colours and scaled for build.
+  - Leaderboard rows always use the 2D avatar.
+  - The 3D model appears on the Hunter page, in the Appearance editor, in onboarding and on a hunter's public profile.
+- **Builds:**
+  - `web/src/components/avatar3d/`: `AvatarCanvas`, `AvatarModel`, `buildFromBmi()`, `heightScale()`, `appearance.ts` (catalogue of styles and palettes).
+  - Assets go in `web/public/avatar/`.
+  - **Screens:**
+    - an **Appearance** step in Awakening, after Body, with sensible defaults so it can be skipped;
+    - `/appearance`, the editor, reached from the Hunter page and from Settings;
+    - the Hunter window shows the 3D avatar;
+    - the monthly check notice, and its form on the Hunter page.
+  - **Functions:**
+    - `updateAppearance`, which validates the ids and colours by schema and copies them to `rankings/{uid}`;
+    - `logBodyCheck`, which replaces the cadence of `logWeighIn`;
+    - `setShowBuild`.
+  - **Data:**
+    - `hunters/{uid}.appearance {base, hairStyle, hairColor, facialHair, eyeColor, skinTone}`;
+    - `hunters/{uid}.lastBodyCheckAt` and `showBuild`;
+    - `hunters/{uid}/bodyChecks/{YYYY-MM} {heightCm, weightKg, bmi, at}`;
+    - `rankings/{uid}.appearance`, plus `build` only when opted in.
+- **Exit checks:**
+  - **Unit tests:**
+    - `buildFromBmi` at the band edges (15, 18.4, 18.5, 24.9, 25, 29.9, 30, 40);
+    - `heightScale` at 140, 175 and 210 cm;
+    - the appearance schema, which accepts known ids and hex colours and rejects anything else;
+    - the body check limits for adults and teenagers.
+  - **Emulator tests:**
+    - the monthly prompt appears after 30 days and clears after a check;
+    - a body check updates BMI, the plan and the build;
+    - `rankings/{uid}` never contains height or weight, and the build appears only after opting in;
+    - account deletion also removes `bodyChecks`.
+  - **By hand:**
+    - the same appearance on BMI 17, 22, 27 and 33 reads as lean, fit, heavier and heaviest;
+    - 155 cm and 190 cm hunters look visibly different in height;
+    - the editor keeps 30 fps on a low-end Android phone inside the shell;
+    - with WebGL off, the 2D fallback shows.
+- **Progress (2026-10-30):**
+  - **Design change: procedural model instead of VRoid assets.** VRoid and Blender are desktop tools, so the character is generated in code with three.js and `@react-three/fiber` (`web/src/components/avatar3d/`). It has three-step cel shading, a rim light and ink outlines.
+    - Body shape blends from `lean`, `heavy` and `muscle`, and the whole figure scales with height.
+    - All 8 hairstyles and 6 facial hair options are built.
+    - The 5 rank outfits run from an E-rank tracksuit to S-rank Monarch armour with a cape and gold trim.
+    - The aura is particles plus a flame shell, shadow-purple from B rank.
+    - The poses are breathing idle and level-up.
+    - Everything sits behind one component (`Avatar3D`: appearance, height, BMI, muscle, rank), so a VRM model can replace it later without touching the screens.
+    - There are no model files. three.js and the rig load in one lazy chunk, about 246 KB gzip, fetched only on screens that show an avatar. Each figure is about 15–22k triangles.
+    - Rendering is on demand, capped at 30 fps, and pauses off screen.
+    - The tinted 2D avatar is the fallback when there is no WebGL, when `deviceMemory` is under 3, when frames are slow, or when there is a render error.
+    - Mixamo animations aren't used; the poses are procedural.
+  - **Done, tested locally:**
+    - `functions/src/program/avatar.ts` (`buildFromBmi`) and the catalogue `catalog/appearance.json`, synced to the web app.
+    - `logBodyCheck`, `updateAppearance` and `setShowBuild` in `hunters/body.ts`. Awakening saves the chosen look (or the defaults), the first `bodyChecks/{YYYY-MM}` and `lastBodyCheckAt`.
+    - `rankings/{uid}` and the board entries carry `appearance`, and `build` only when opted in. They never hold height or weight.
+    - **Screens:**
+      - the Appearance step in Awakening, with a live preview;
+      - `/appearance`, the editor, with palette and custom colour pickers;
+      - the Hunter window shows the 3D avatar on the height grid with "Edit appearance";
+      - the Body check window replaces the weigh-in and shows the avatar before and after;
+      - a home alert when the check is due;
+      - in Settings, an Appearance link and "Show my build to others";
+      - the Rankings profile shows the hunter's 3D avatar on a standard body.
+    - A local notification at 09:00 on the day the check is due.
+    - The privacy policy and the store privacy answers are updated.
+    - **Tests:**
+      - unit: 4 in functions (build bands and blending, appearance schema) and 7 in web (bands, height scale, muscle, public body, when the check is due);
+      - emulator: 6 (awakening look and first check, appearance on the public copy, body check updates, adult and teen height limits, public copy privacy, deletion removes body checks);
+      - an end-to-end browser run through onboarding → body check → editor → Settings.
+  - **Still to do:**
+    - the frame-rate check on a low-end Android phone in the shell;
+    - optionally, replace the procedural figure with a VRoid/VRM model or commissioned art (same `Avatar3D` interface).
+
+    **Known weak spots:** the hands are mitten shapes; long hair and ponytails look a little stringy close up; Monarch knee guards are plain spheres.
+
 ## Steps
 
 ### 0. Project folder and plan
@@ -462,7 +591,7 @@ Every logged activity records a `verification` value: `sensor`, `camera`, `gps` 
   - Two missed days in a row step the target back down one level (the "fail loop" fix).
   - After a rest day, the distance doesn't go up.
 - Inputs also include `awakeningDay` (1–7, or null), `trainedDaysInPhase` and the last 3 days of feedback (below).
-- **Re-weigh:** the user is asked to re-weigh every 2 weeks. The new BMI is shown as "Status update", and the plan is recalculated.
+- **Monthly body check** (changed in phase 10; previously a re-weigh every 2 weeks): every 30 days the user is asked for their height and weight. The new BMI is shown as "Status update", the plan is recalculated, and the 3D avatar's build and height update. A weigh-in can still be logged at any time.
 
 ### 4b. Daily "Status Check" feedback, adjustments and gear suggestions
 After each day's quest, a System window asks: *"Status Check: report your condition, Player."*
@@ -577,6 +706,8 @@ In the manhwa, doing double the daily quest earns the **Overachievement Reward**
 - `hunters/{uid}`: level, xp, rank (E–S), stats {str, agi, vit, int, per}, freePoints, gold, streak, avatarStage, penaltyState, timezone, onboarded
 - `hunters/{uid}` → `profile`: heightCm, weightKg, age, sex, bmi, bmiBand, lowImpact, baseline {pushups, walked1k}, program {phase, trialPending}
 - `hunters/{uid}/weighIns/{date}`: weightKg, bmi
+- `hunters/{uid}/bodyChecks/{YYYY-MM}`: heightCm, weightKg, bmi, at (phase 10: the monthly check)
+- `hunters/{uid}` → `appearance {base, hairStyle, hairColor, facialHair, eyeColor, skinTone}`, `lastBodyCheckAt`, `showBuild` (phase 10)
 - `hunters/{uid}` → `ownedEquipment: string[]`
 - `hunters/{uid}/inventory/{equipmentId}`: unlockedAt, rarity (written by functions only)
 - `hunters/{uid}/state/loads`: **one document** holding a map of exerciseId → {currentKg, successStreak, failStreak}. History is kept in the daily quest document, so the app reads one document instead of one per exercise.
@@ -615,6 +746,8 @@ In the manhwa, doing double the daily quest earns the **Overachievement Reward**
 | `submitCardio` | callable | Check the GPS track (distance, speed, accuracy, mocked locations, steps per km), then mark the walk, jog or run quest progress and its pace class |
 | `submitTrial` | callable | Check the trial's distance and time (from health data), then move to the next phase and rank. A rank-up also starts a boss fight. |
 | `logWeighIn` | callable | Recalculate BMI and adjust the program |
+| `logBodyCheck` | callable | Phase 10: monthly height and weight; recalculate BMI, the plan and the avatar build |
+| `updateAppearance` / `setShowBuild` | callable | Phase 10: save the avatar's look (schema-checked ids and colours) and whether others see the real build; copy to `rankings/{uid}` |
 | (inside `submitQuestProgress` / `submitCardio`) | — | Detect an Overachievement (2× verified, safety limits passed), give a box, check hidden quests |
 | `openBox` | callable | Roll the server-side loot table, counting towards the guaranteed Blessed box |
 | `craftElixir` / `useElixir` | callable | Use up the ingredients; apply the streak or penalty protection |
@@ -697,7 +830,7 @@ Every screen is built only from the `components/system/` set above.
   - Below that, a list of the top 100 with ↑/↓ change since last week, and your own position pinned at the bottom.
   - A System popup appears when you move up, e.g. "Your ranking has risen to #4,812."
   - Tapping a hunter opens a public profile with their avatar, rank, stats and shadow count.
-- **Avatar:** 5 silhouette stages driven by rank and total stats, with layered CSS/SVG aura effects that grow stronger with rank
+- **Avatar:** 5 silhouette stages driven by rank and total stats, with layered CSS/SVG aura effects that grow stronger with rank. **Phase 10 replaces this with a customisable 3D avatar** whose height and build come from the player's own body data; the SVG version stays as the fallback and in leaderboard rows.
 
 ### 7b. Running costs and how to cut them (saved as `docs/COSTS.md`)
 **Assumptions:**
@@ -746,6 +879,7 @@ Every screen is built only from the `components/system/` set above.
     - **A per-uid rate limit** in memory in each instance, free because it keeps no database state.
     - **Budget alerts** at $10, $50 and $200.
 13. **Art:** layered SVG/CSS avatars and auras instead of a hand-drawn illustration per stage. This saves a one-off cost of about $500–2,000 for commissioned art.
+    - **Phase 10 (3D avatar):** no running cost, since rendering happens on the phone and the assets are static and cached. The one-off art cost is $0 using VRoid Studio and Blender, or about $300–800 to commission base bodies with shape keys. The first avatar load is kept under 2.5 MB.
 
 ### 8. Verification
 - **`progression.ts` unit tests:**

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { BossEmblem, hasBossEmblem } from "@/components/hunter/BossEmblem";
 import { EmergencyResult, EmergencyWindow } from "@/components/hunter/Emergency";
 import { EquipmentIcon } from "@/components/hunter/EquipmentIcon";
 import { HunterGate } from "@/components/hunter/HunterGate";
@@ -14,11 +15,11 @@ import { RankUpTrial, TrialResultNotice } from "@/components/hunter/RankUpTrial"
 import { hiddenNotices, OverachievementNotice } from "@/components/hunter/RewardNotices";
 import { StatusCheck } from "@/components/hunter/StatusCheck";
 import { Stopwatch } from "@/components/system/ornaments";
-import { Hl, SystemButton, SystemWindow } from "@/components/system/SystemWindow";
+import { Hl, SystemWindow } from "@/components/system/SystemWindow";
 import { DailyQuestWindow, ItemAcquiredWindow, LevelUpWindow } from "@/components/system/windows";
 import { devAdvanceDay, type PenaltyResult, type ProgressResult } from "@/lib/api";
 import { devClockSkew, setDevClockSkew, usingEmulators } from "@/lib/auth";
-import { availableBosses, overachieveOpen, weighInDue, type Hunter, type Quest } from "@/lib/game";
+import { availableBosses, bodyCheckDue, overachieveOpen, type Hunter, type Quest } from "@/lib/game";
 import { useQuest } from "@/lib/hunter";
 import { useQuestNotifications } from "@/lib/native/notifications";
 import { useNow } from "@/lib/useNow";
@@ -136,7 +137,8 @@ function Dashboard({ uid, hunter }: { uid: string; hunter: Hunter }) {
       <Alerts
         awakeningDay={quest.data?.awakeningDay ?? null}
         bossWaiting={bossWaiting}
-        weighIn={weighInDue(hunter)}
+        bossId={availableBosses(hunter)[0]?.id ?? null}
+        bodyCheck={bodyCheckDue(hunter, now)}
       />
 
       {quest.data?.status === "rest" ? (
@@ -195,39 +197,44 @@ function Dashboard({ uid, hunter }: { uid: string; hunter: Hunter }) {
   );
 }
 
-/** Quest name with an overall completion ring, above the task list. */
+/** Quest banner: the quest name, overall percent and one segment per goal, lit as it fills. */
 function QuestSummary({ quest }: { quest: Quest }) {
   const cleared = quest.tasks.filter((t) => t.done >= t.target).length;
   const share = quest.tasks.reduce((sum, t) => sum + Math.min(1, t.done / t.target), 0) / Math.max(1, quest.tasks.length);
-  const r = 22;
-  const c = 2 * Math.PI * r;
   return (
-    <div className="mb-5 flex items-center gap-4 text-left">
-      <div className="relative grid size-16 shrink-0 place-items-center">
-        <svg viewBox="0 0 52 52" className="absolute inset-0 -rotate-90" aria-hidden="true">
-          <circle cx="26" cy="26" r={r} fill="none" stroke="rgb(255 255 255 / 0.1)" strokeWidth="4" />
-          <circle
-            cx="26"
-            cy="26"
-            r={r}
-            fill="none"
-            stroke="var(--sys-line-peak)"
-            strokeWidth="4"
-            strokeDasharray={c}
-            strokeDashoffset={c * (1 - share)}
-            className="transition-[stroke-dashoffset] duration-700"
-            style={{ filter: "drop-shadow(0 0 4px var(--sys-line-peak))" }}
-          />
-        </svg>
-        <span className="font-mono text-sm font-semibold">{Math.round(share * 100)}%</span>
-      </div>
-      <div className="min-w-0">
-        <p className="text-[0.7em] tracking-[0.2em] text-sys-green">Daily quest</p>
-        <p className="leading-snug">{QUEST_NAME}</p>
-        <p className="mt-1 text-[0.72em] opacity-75">
-          {cleared}/{quest.tasks.length} goals cleared · tap a goal to log it
+    <div className="-mx-[7%] mb-4 border border-[var(--bar-rim)]/60 bg-[radial-gradient(ellipse_at_top_left,rgb(94_203_250/0.18),transparent_65%),rgb(5_12_28/0.5)] px-3 pt-3 pb-3.5 text-left uppercase">
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-2 text-[0.6rem] tracking-[0.25em] text-sys-green">
+            <span aria-hidden="true" className="size-1.5 rotate-45 bg-sys-green shadow-[0_0_6px_var(--sys-green)]" />
+            Daily quest
+          </p>
+          <p className="mt-1 text-[0.95rem] leading-snug font-semibold tracking-wide">{QUEST_NAME}</p>
+        </div>
+        <p className="shrink-0 text-right leading-none">
+          <span className="font-mono text-3xl font-semibold" style={{ textShadow: "0 0 10px rgb(94 203 250 / 0.55)" }}>
+            {Math.round(share * 100)}
+          </span>
+          <span className="font-mono text-sm opacity-70">%</span>
         </p>
       </div>
+      <div className="mt-3 flex gap-1" role="progressbar" aria-label="Daily quest progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)}>
+        {quest.tasks.map((t) => {
+          const f = Math.min(1, t.done / t.target);
+          const full = f >= 1;
+          return (
+            <span key={t.id} className="h-1.5 flex-1 -skew-x-[20deg] bg-white/10">
+              <span
+                className="block h-full transition-[width] duration-500"
+                style={{ width: `${f * 100}%`, background: full ? "var(--sys-green)" : "var(--sys-line-peak)", boxShadow: f > 0 ? `0 0 6px ${full ? "var(--sys-green)" : "var(--sys-line-peak)"}` : undefined }}
+              />
+            </span>
+          );
+        })}
+      </div>
+      <p className="mt-2 text-[0.62rem] tracking-wider opacity-70">
+        {cleared} / {quest.tasks.length} goals cleared · tap a goal to log it
+      </p>
     </div>
   );
 }
@@ -246,8 +253,18 @@ function QuestCaution({ fractionLeft }: { fractionLeft: number }) {
 }
 
 /** Short System alerts above the quest: each one a single tappable bar. */
-function Alerts({ awakeningDay, bossWaiting, weighIn }: { awakeningDay: number | null; bossWaiting: boolean; weighIn: boolean }) {
-  if (awakeningDay === null && !bossWaiting && !weighIn) return null;
+function Alerts({
+  awakeningDay,
+  bossWaiting,
+  bossId,
+  bodyCheck,
+}: {
+  awakeningDay: number | null;
+  bossWaiting: boolean;
+  bossId: string | null;
+  bodyCheck: boolean;
+}) {
+  if (awakeningDay === null && !bossWaiting && !bodyCheck) return null;
   const bar = "mx-auto flex w-full max-w-[30rem] min-h-11 items-center gap-3 border px-3 py-2 text-left text-[0.72rem] tracking-wider uppercase";
   return (
     <div className="flex flex-col gap-2">
@@ -260,15 +277,19 @@ function Alerts({ awakeningDay, bossWaiting, weighIn }: { awakeningDay: number |
       )}
       {bossWaiting && (
         <Link href="/army/" className={`${bar} border-penalty/60 bg-penalty/10 text-penalty transition-colors hover:bg-penalty/20`}>
-          <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-penalty" />
+          {bossId && hasBossEmblem(bossId) ? (
+            <BossEmblem id={bossId} className="size-7 shrink-0" />
+          ) : (
+            <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-penalty" />
+          )}
           <span className="flex-1">A boss has appeared · face it</span>
           <span aria-hidden="true">›</span>
         </Link>
       )}
-      {weighIn && (
+      {bodyCheck && (
         <Link href="/hunter/" className={`${bar} border-[var(--sys-gold)]/50 bg-[rgb(207_192_117/0.08)] text-sys-gold transition-colors hover:bg-[rgb(207_192_117/0.16)]`}>
           <span aria-hidden="true" className="size-2 rounded-full bg-sys-gold" />
-          <span className="flex-1">Re-weigh due · update your status</span>
+          <span className="flex-1">Monthly status check · height and weight</span>
           <span aria-hidden="true">›</span>
         </Link>
       )}
@@ -332,7 +353,9 @@ function DevTools() {
   const [busy, setBusy] = useState(false);
   return (
     <div className="mx-auto flex max-w-[30rem] justify-center">
-      <SystemButton
+      <button
+        type="button"
+        className="min-h-9 cursor-pointer text-[0.65rem] tracking-wider uppercase underline underline-offset-2 opacity-60 hover:opacity-100"
         onClick={async () => {
           if (busy) return;
           setBusy(true);
@@ -344,8 +367,8 @@ function DevTools() {
           }
         }}
       >
-        Dev: next day
-      </SystemButton>
+        {busy ? "Advancing…" : "Dev: next day"}
+      </button>
     </div>
   );
 }

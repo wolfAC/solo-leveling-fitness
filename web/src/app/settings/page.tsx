@@ -8,7 +8,7 @@ import { useState } from "react";
 import { HunterGate } from "@/components/hunter/HunterGate";
 import { Bar, ScreenHeader } from "@/components/system/parts";
 import { Hl, SystemButton, SystemWindow } from "@/components/system/SystemWindow";
-import { deleteAccount } from "@/lib/api";
+import { deleteAccount, setShowBuild } from "@/lib/api";
 import { signOutHunter } from "@/lib/auth";
 import type { Hunter } from "@/lib/game";
 
@@ -33,6 +33,8 @@ function Settings({ user, hunter }: { user: User; hunter: Hunter }) {
       <SystemWindow title="Account" icon="none">
         <div className="space-y-2 text-left">
           <Bar label={hunter.displayName} sub={`Signed in with ${provider}${user.email ? ` · ${user.email}` : ""}`} />
+          <Bar label="Appearance" sub="Hair, eyes, skin and frame" value="›" onClick={() => router.push("/appearance/")} />
+          <ShowBuild hunter={hunter} />
           <Bar label="Privacy policy" value="›" onClick={() => router.push("/privacy/")} />
           <Bar label="Terms of use" value="›" onClick={() => router.push("/terms/")} />
         </div>
@@ -43,6 +45,31 @@ function Settings({ user, hunter }: { user: User; hunter: Hunter }) {
 
       <DeleteAccount onDeleted={signOut} />
     </main>
+  );
+}
+
+/**
+ * Whether other hunters see your real build (phase 10). Off by default:
+ * build comes from BMI, which is health data.
+ */
+function ShowBuild({ hunter }: { hunter: Hunter }) {
+  const toggle = useMutation({ mutationFn: (show: boolean) => setShowBuild({ show }) });
+  const on = toggle.isPending ? toggle.variables : (hunter.showBuild ?? false);
+  return (
+    <Bar
+      label="Show my build to others"
+      sub={on ? "Others see your real build" : "Others see a standard build and height"}
+      value={
+        <span
+          aria-hidden="true"
+          className={`relative inline-block h-6 w-11 border transition-colors ${on ? "border-sys-green bg-sys-green/30" : "border-[var(--bar-rim)] bg-white/5"}`}
+        >
+          <span className={`absolute top-0.5 size-4.5 transition-[left] ${on ? "left-[1.375rem] bg-sys-green" : "left-0.5 bg-white/60"}`} />
+        </span>
+      }
+      onClick={() => !toggle.isPending && toggle.mutate(!on)}
+      state={on ? "selected" : "normal"}
+    />
   );
 }
 

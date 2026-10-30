@@ -1,7 +1,4 @@
-import Link from "next/link";
 import { Children, type ReactNode } from "react";
-
-import { Grow } from "./Grow";
 
 /**
  * Building blocks inside System windows, each copied from a reference crop
@@ -51,7 +48,7 @@ export function Bar({
   const row = (
     <div className="flex min-h-11 items-center gap-3 px-3 py-2">
       {icon && (
-        <span className="grid size-9 shrink-0 place-items-center border border-[var(--bar-rim)] bg-[var(--slot-fill)]">{icon}</span>
+        <span className="bar-icon grid size-9 shrink-0 place-items-center border border-[var(--bar-rim)] bg-[var(--slot-fill)]">{icon}</span>
       )}
       <span className="min-w-0 flex-1 text-left">
         <span className="block truncate">{label}</span>
@@ -78,7 +75,7 @@ export function Bar({
     </div>
   );
   return (
-    <div className={`border uppercase ${barStyle[state]} ${className}`}>
+    <div data-state={state} className={`border uppercase ${barStyle[state]} ${className}`}>
       {onClick ? (
         <button
           type="button"
@@ -131,7 +128,7 @@ export function Slot({
       aria-label={label}
       aria-pressed={selected}
       onClick={onClick}
-      className={`relative grid aspect-square w-full place-items-center border bg-[var(--slot-fill)] ${
+      className={`bar-icon relative grid aspect-square w-full place-items-center border bg-[var(--slot-fill)] ${
         selected ? "border-white" : "border-[var(--win-ornament-dim)]/70"
       } ${dim ? "text-white/25" : ""}`}
       style={glow ? { boxShadow: `inset 0 0 12px ${glow}, 0 0 6px ${glow}`, borderColor: selected ? undefined : glow } : undefined}
@@ -174,58 +171,6 @@ export function ItemCard({
   );
 }
 
-/** Demon Castle skin (SL57/003): near-black panel, thin gold rule, gold left-aligned text. */
-export function GoldPanel({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section
-      aria-label={title}
-      className="gold-skin mx-auto w-full max-w-[30rem] border border-rank-gold/70 p-5 text-left uppercase text-rank-gold"
-      style={{ background: "linear-gradient(160deg, rgb(19 19 17 / 0.94), rgb(30 28 22 / 0.94))" }}
-    >
-      <h2 className="mb-4 text-xl font-medium tracking-wide">{title}</h2>
-      <Grow className="text-[0.9em] leading-snug">
-        <div className="space-y-3">{children}</div>
-      </Grow>
-    </section>
-  );
-}
-
-/**
- * Hunter name plate (RG30/007): a black box with a thin tan border and bold
- * condensed white caps. The manhwa has no System UI for the Association's
- * ranks, so rankings use this caption plate.
- */
-export function NamePlate({ children, highlight, className = "" }: { children: ReactNode; highlight?: string; className?: string }) {
-  return (
-    <div
-      className={`border-2 bg-black text-center font-semibold uppercase tracking-wide text-white ${className}`}
-      style={{ borderColor: highlight ?? "var(--plate-tan)", boxShadow: highlight ? `0 0 12px ${highlight}` : undefined }}
-    >
-      {children}
-    </div>
-  );
-}
-
-/** A menu of screens as list bars inside a window (the manhwa's game-menu look). */
-export function MenuGrid({ items }: { items: { href: string; label: string; icon?: ReactNode; badge?: boolean }[] }) {
-  return (
-    <ul className="grid grid-cols-2 gap-2">
-      {items.map((item) => (
-        <li key={item.href}>
-          <Link
-            href={item.href}
-            className="relative flex min-h-11 items-center gap-2 border border-[var(--bar-rim)] bg-[var(--bar-fill)] px-3 py-2 text-left text-[0.8em] tracking-wider hover:bg-[var(--bar-selected)]"
-          >
-            {item.icon && <span className="opacity-90">{item.icon}</span>}
-            {item.label}
-            {item.badge && <span className="absolute right-2 top-2 size-2 rounded-full bg-sys-green" aria-label="New" />}
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 /**
  * Screen header, matching the home screen's status plate: a small cyan
  * eyebrow, the screen name, an optional line under it and quick stat tiles.
@@ -235,20 +180,15 @@ export function ScreenHeader({
   title,
   sub,
   tiles,
-  accent = "var(--sys-line-peak)",
 }: {
   eyebrow: string;
   title: string;
-  /** Eyebrow colour; the Demon Castle uses gold. */
-  accent?: string;
   sub?: ReactNode;
   tiles?: { label: string; value: ReactNode; tone?: string }[];
 }) {
   return (
     <header className="mx-auto w-full max-w-[30rem] pt-[max(0.5rem,env(safe-area-inset-top))] uppercase">
-      <p className="text-[0.65rem] tracking-[0.25em]" style={{ color: accent }}>
-        {eyebrow}
-      </p>
+      <p className="text-[0.65rem] tracking-[0.25em] text-[var(--sys-line-peak)]">{eyebrow}</p>
       <h1 className="mt-0.5 text-2xl font-semibold tracking-wide" style={{ textShadow: "0 0 10px rgb(94 203 250 / 0.35)" }}>
         {title}
       </h1>

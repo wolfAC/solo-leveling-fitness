@@ -4,15 +4,19 @@ import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
+import { Avatar3D } from "@/components/avatar3d";
+import { AppearanceEditor } from "@/components/hunter/AppearanceEditor";
 import { HunterGate } from "@/components/hunter/HunterGate";
 import { Hl, SystemButton, SystemWindow } from "@/components/system/SystemWindow";
 import { completeAwakening, type AwakeningInput, type AwakeningResult } from "@/lib/api";
+import { BUILD_LABEL, buildFromBmi, DEFAULT_APPEARANCE } from "@/lib/avatar";
 import { BMI_LABEL, CARDIO_PHASE_NAMES, EQUIPMENT, bmi, bmiBand, localeCountry, type Activity } from "@/lib/game";
 
-type Step = "body" | "safety" | "status" | "baseline" | "equipment";
+type Step = "body" | "appearance" | "safety" | "status" | "baseline" | "equipment";
 
 const STEP_TITLE: Record<Step, string> = {
   body: "Player registration",
+  appearance: "Appearance",
   safety: "Safety check",
   status: "Status",
   baseline: "Baseline test",
@@ -78,6 +82,7 @@ function Awakening({
     safety: { heart: false, chestPain: false, dizziness: false, jointInjury: false, pregnant: false },
     baseline: { pushups: null, walked1k: null },
     ownedEquipment: [],
+    appearance: DEFAULT_APPEARANCE,
   });
   const set = (patch: Partial<AwakeningInput>) => setForm((f) => ({ ...f, ...patch }));
 
@@ -154,7 +159,34 @@ function Awakening({
             )}
           </div>
           <Actions>
-            <SystemButton primary onClick={() => bodyValid && setStep("safety")}>
+            <SystemButton primary onClick={() => bodyValid && setStep("appearance")}>
+              Next
+            </SystemButton>
+          </Actions>
+        </>
+      )}
+
+      {step === "appearance" && (
+        <>
+          <p className="mb-3">[Design your hunter. Height and build come from your data.]</p>
+          <Avatar3D
+            appearance={form.appearance ?? DEFAULT_APPEARANCE}
+            heightCm={form.heightCm}
+            bmi={value}
+            muscle={0}
+            rank="E"
+            interactive
+            label={`Your avatar: ${form.heightCm} cm, ${BUILD_LABEL[buildFromBmi(value).build].toLowerCase()}`}
+            className="mx-auto h-64 w-full"
+          />
+          <p className="mb-5 mt-2 text-[0.75em] opacity-80">
+            {form.heightCm} cm · {BUILD_LABEL[buildFromBmi(value).build]}
+          </p>
+          <AppearanceEditor value={form.appearance ?? DEFAULT_APPEARANCE} onChange={(appearance) => set({ appearance })} />
+          <p className="mt-4 text-[0.7em] normal-case opacity-70">You can change this any time from the Hunter page.</p>
+          <Actions>
+            <SystemButton onClick={() => setStep("body")}>Back</SystemButton>
+            <SystemButton primary onClick={() => setStep("safety")}>
               Next
             </SystemButton>
           </Actions>
@@ -183,7 +215,7 @@ function Awakening({
             </p>
           )}
           <Actions>
-            <SystemButton onClick={() => setStep("body")}>Back</SystemButton>
+            <SystemButton onClick={() => setStep("appearance")}>Back</SystemButton>
             <SystemButton primary onClick={() => setStep("status")}>
               Next
             </SystemButton>

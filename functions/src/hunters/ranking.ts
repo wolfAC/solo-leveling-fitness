@@ -4,6 +4,7 @@ import type { Schema } from "jsonschema";
 
 import { hunterRef } from "../lib/admin.js";
 import { validate } from "../lib/validate.js";
+import { buildFromBmi, DEFAULT_APPEARANCE } from "../program/avatar.js";
 import {
   buildBoard,
   countryTitle,
@@ -54,6 +55,9 @@ export function rankingDoc(uid: string, h: HunterDoc, now: number): RankingDoc {
     country: h.country ?? null,
     stats: h.stats,
     flagged: h.flagged ?? false,
+    // Phase 10: the look is public; the build (from BMI) only when opted in, and never height or weight.
+    appearance: h.appearance ?? DEFAULT_APPEARANCE,
+    build: h.showBuild ? buildFromBmi(h.profile.bmi).build : null,
     updatedAt: now,
   };
 }
@@ -74,6 +78,9 @@ const toEntry = (d: RankingDoc): Omit<BoardEntry, "change"> => ({
   shadowCount: d.shadowCount,
   country: d.country,
   stats: d.stats,
+  // Docs written before phase 10 have neither field.
+  appearance: d.appearance ?? DEFAULT_APPEARANCE,
+  build: d.build ?? null,
 });
 
 interface Snapshot {

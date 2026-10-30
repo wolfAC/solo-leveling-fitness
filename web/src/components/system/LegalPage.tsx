@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 /** Contact for data requests; set NEXT_PUBLIC_CONTACT_EMAIL before launch (docs/LAUNCH.md). */
 export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL ?? "";
 
-export const LEGAL_UPDATED = "29 October 2026";
+export const LEGAL_UPDATED = "30 October 2026";
 
 /**
  * Long-form reading page (privacy policy, terms): sentence case and left

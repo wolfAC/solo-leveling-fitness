@@ -39,10 +39,44 @@ function auraStrength(stats: Hunter["stats"]): number {
   return Math.max(0.15, Math.min(1, (total - 40) / 360));
 }
 
-export function Avatar({ hunter, className = "w-40" }: { hunter: Pick<Hunter, "rank" | "stats">; className?: string }) {
+export interface AvatarTint {
+  hair: string;
+  eye: string;
+  skin: string;
+}
+
+/** 0–1 body inputs (see `buildFromBmi`, `muscleFor`) that widen the silhouette. */
+export interface AvatarBuild {
+  lean: number;
+  heavy: number;
+  muscle: number;
+}
+
+export function Avatar({
+  hunter,
+  className = "w-40",
+  tint,
+  build,
+  decorative = false,
+}: {
+  hunter: Pick<Hunter, "rank" | "stats">;
+  className?: string;
+  /** Colour the head, hair and eyes (the 3D avatar's 2D fallback). */
+  tint?: AvatarTint;
+  build?: AvatarBuild;
+  /** Hide from assistive tech when a wrapper already labels it. */
+  decorative?: boolean;
+}) {
   const id = useId();
   const stage = avatarStage(hunter.rank);
-  const s = SHAPES[stage];
+  const shape = SHAPES[stage];
+  const s = build
+    ? {
+        ...shape,
+        shoulder: shape.shoulder * (1 + build.muscle * 0.12 + build.heavy * 0.1 - build.lean * 0.1),
+        waist: shape.waist * (1 + build.heavy * 0.6 - build.lean * 0.15),
+      }
+    : shape;
   const strength = auraStrength(hunter.stats);
   const gold = hunter.rank === "S";
   const cx = 60;
@@ -70,7 +104,11 @@ export function Avatar({ hunter, className = "w-40" }: { hunter: Pick<Hunter, "r
   };
 
   return (
-    <svg viewBox="0 0 120 160" role="img" aria-label={`Avatar stage ${stage}: ${AVATAR_STAGE_NAMES[stage]}`} className={className}>
+    <svg
+      viewBox="0 0 120 160"
+      {...(decorative ? { "aria-hidden": true } : { role: "img", "aria-label": `Avatar stage ${stage}: ${AVATAR_STAGE_NAMES[stage]}` })}
+      className={className}
+    >
       <defs>
         <radialGradient id={`${id}-aura`} cx="50%" cy="58%" r="55%">
           <stop offset="0%" stopColor={s.aura} stopOpacity={0.55 * strength} />
@@ -100,15 +138,23 @@ export function Avatar({ hunter, className = "w-40" }: { hunter: Pick<Hunter, "r
       )}
 
       <g fill="var(--void)" stroke={gold ? "var(--rank-gold)" : s.aura} strokeWidth="1.2" strokeLinejoin="round">
-        <circle cx={cx + s.hunch / 3} cy={headY} r="10" />
+        <circle cx={cx + s.hunch / 3} cy={headY} r="10" fill={tint?.skin} />
         <path d={body} />
         <path d={arm(-1)} fill="none" strokeWidth="6" strokeLinecap="round" stroke="var(--void)" />
         <path d={arm(1)} fill="none" strokeWidth="6" strokeLinecap="round" stroke="var(--void)" />
         <path d={arm(-1)} fill="none" />
         <path d={arm(1)} fill="none" />
       </g>
-      {s.eyes && (
-        <g fill={s.eyes}>
+      {tint && (
+        <path
+          d={`M${cx + s.hunch / 3 - 10.5} ${headY + 1}a10.5 10.5 0 0 1 21 0c-3-4-7-5.5-10.5-5.5s-7.5 1.5-10.5 5.5z`}
+          fill={tint.hair}
+          stroke={gold ? "var(--rank-gold)" : s.aura}
+          strokeWidth="0.8"
+        />
+      )}
+      {(s.eyes || tint) && (
+        <g fill={tint?.eye ?? s.eyes ?? undefined}>
           <ellipse cx={cx - 3.5} cy={headY} rx="1.8" ry="1" />
           <ellipse cx={cx + 3.5} cy={headY} rx="1.8" ry="1" />
         </g>

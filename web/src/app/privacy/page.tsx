@@ -29,8 +29,8 @@ export default function PrivacyPage() {
           <li>
             <strong>Health and fitness:</strong> height, weight, age, sex (optional) and the BMI worked out from them;
             your answers to the safety check (heart condition, chest pain, dizziness, joint injury, pregnancy); your
-            daily Status Check answers (soreness and pain); weigh-ins; and your workouts (reps, sets, loads and
-            distances). These set your training plan and keep it safe.
+            daily Status Check answers (soreness and pain); weigh-ins and monthly height-and-weight checks; and your
+            workouts (reps, sets, loads and distances). These set your training plan and keep it safe.
           </li>
           <li>
             <strong>Runs:</strong> when you log a run with GPS, the app stores its distance, pace and a simplified route
@@ -42,6 +42,10 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Game progress:</strong> level, stats, rewards, shadows, quests and timers.
+          </li>
+          <li>
+            <strong>Avatar:</strong> the look you choose (frame, hairstyle, facial hair, hair and eye colour, skin tone).
+            Its height and build are drawn from your own height and BMI on your device.
           </li>
           <li>
             <strong>Nearby hunters</strong> (off by default, 18+ only): when you turn it on, your location is turned
@@ -64,7 +68,9 @@ export default function PrivacyPage() {
 
       <LegalSection title="What other hunters can see">
         <p>
-          Leaderboards show your hunter name, title, rank, level, power, shadow count and country. Nearby hunters see
+          Leaderboards show your hunter name, title, rank, level, power, shadow count and country, and your avatar&apos;s
+          look on a standard body. Your height and weight are never shown to anyone, and your build (lean, fit or heavier)
+          is shown only if you turn on &quot;Show my build to others&quot; in Settings. Nearby hunters see
           your hunter name, rank, level, title, training phase and a distance band such as &quot;&lt; 5 km&quot;, never
           where you are. Party members see each other&apos;s names and party progress.
         </p>

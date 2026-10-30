@@ -4,6 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { EquipmentIcon } from "@/components/hunter/EquipmentIcon";
+import { ExerciseIcon, motionFor } from "@/components/hunter/ExerciseIcon";
 import { HunterGate } from "@/components/hunter/HunterGate";
 import { useNoticeQueue } from "@/components/hunter/NoticeQueue";
 import { Vault } from "@/components/hunter/Vault";
@@ -70,7 +71,7 @@ function Inventory({ hunter }: { hunter: Hunter }) {
                   glow={unlocked && has ? rarityGlow[e.rarity] : undefined}
                   corner={unlocked ? undefined : `Lv ${e.unlockLevel}`}
                 >
-                  <EquipmentIcon id={e.id} className={`size-8 ${unlocked && !has ? "opacity-60" : ""}`} />
+                  <EquipmentIcon id={e.id} still={!unlocked} className={`size-8 ${unlocked && !has ? "opacity-60" : ""}`} />
                 </Slot>
               </li>
             );
@@ -129,6 +130,7 @@ function ItemDetail({
             return (
               <li key={ex.id}>
                 <Bar
+                  icon={<ExerciseIcon motion={motionFor({ id: ex.id, label: ex.label, exerciseId: ex.id })} className="size-8" />}
                   label={ex.label}
                   sub={ex.alt ? `Stand-in: ${EXERCISE_LABEL.get(ex.alt)}` : undefined}
                   value={load ? <span className="text-sys-gold">{load.kg} kg</span> : undefined}

@@ -62,7 +62,7 @@ export function Vault({ hunter, onNotice }: { hunter: Hunter; onNotice: (...n: R
         {(["random", "blessed"] as const).map((type) => (
           <li key={type}>
             <Bar
-              icon={<BoxIcon blessed={type === "blessed"} />}
+              icon={<BoxIcon blessed={type === "blessed"} waiting={boxes[type] > 0} />}
               label={<Hl tone={type === "blessed" ? "gold" : "purple"}>{BOX_NAME[type]}</Hl>}
               sub={`×${boxes[type]}`}
               value={
@@ -131,9 +131,9 @@ export function Vault({ hunter, onNotice }: { hunter: Hunter; onNotice: (...n: R
 }
 
 /** Loot box glyph (SL11/012 reward window icon). */
-function BoxIcon({ blessed }: { blessed: boolean }) {
+function BoxIcon({ blessed, waiting }: { blessed: boolean; waiting: boolean }) {
   return (
-    <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinejoin="round" aria-hidden style={{ color: blessed ? "var(--rank-gold)" : "var(--sys-purple-hl)" }}>
+    <svg viewBox="0 0 24 24" className={`size-6 ${waiting ? "icon-wobble" : ""}`} fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinejoin="round" aria-hidden style={{ color: blessed ? "var(--rank-gold)" : "var(--sys-purple-hl)" }}>
       <path d="M12 3 20 7.5v9L12 21l-8-4.5v-9z M4 7.5 12 12l8-4.5 M12 12v9" />
     </svg>
   );

@@ -2,6 +2,7 @@
 
 import { httpsCallable } from "firebase/functions";
 
+import type { Appearance, Build } from "@/lib/avatar";
 import { firebase } from "@/lib/firebase";
 import type {
   Activity,
@@ -32,6 +33,8 @@ export interface AwakeningInput {
   safety: { heart: boolean; chestPain: boolean; dizziness: boolean; jointInjury: boolean; pregnant: boolean };
   baseline: { pushups: number | null; walked1k: boolean | null };
   ownedEquipment: string[];
+  /** Phase 10: the avatar step; the server uses defaults when it is left out. */
+  appearance?: Appearance;
 }
 
 export interface AwakeningInputWithCountry extends AwakeningInput {
@@ -156,6 +159,19 @@ export const updateOwnedEquipment = call<{ owned: string[] }, { owned: string[] 
 
 export const logWeighIn = call<{ weightKg: number }, WeighInResult>("logWeighIn");
 
+export interface BodyCheckResult {
+  heightCm: number;
+  weightKg: number;
+  bmi: number;
+  bmiBand: BmiBand;
+  build: Build;
+  previous: { heightCm: number; weightKg: number; bmi: number; build: Build };
+}
+/** Phase 10: the monthly height and weight check. */
+export const logBodyCheck = call<{ heightCm: number; weightKg: number }, BodyCheckResult>("logBodyCheck");
+export const updateAppearance = call<Appearance, Appearance>("updateAppearance");
+export const setShowBuild = call<{ show: boolean }, { show: boolean }>("setShowBuild");
+
 export const openBox = call<{ type: BoxType }, Loot>("openBox");
 export const craftElixir = call<Record<string, never>, { elixirs: number }>("craftElixir");
 export const drinkElixir = call<{ kind: "streak" | "penalty" }, { applied: "streak-shield" | "penalty-lifted" | "penalty-shield" }>(
@@ -181,6 +197,9 @@ export interface BoardEntry {
   shadowCount: number;
   country: string | null;
   stats: Record<StatName, number>;
+  /** Phase 10: the avatar's look; the build only when the hunter opted in. */
+  appearance?: Appearance;
+  build?: Build | null;
   /** Places moved since last week: positive is up, null is new. */
   change: number | null;
 }

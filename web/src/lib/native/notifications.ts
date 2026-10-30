@@ -3,18 +3,22 @@
 import { useEffect } from "react";
 
 import { cancelNotification, scheduleNotification } from "@/lib/native/capabilities";
-import type { Hunter, Quest } from "@/lib/game";
+import { BODY_CHECK_DAYS, type Hunter, type Quest } from "@/lib/game";
 
 const QUEST_WARNING = "daily-quest-warning";
 const PENALTY_WARNING = "penalty-ending";
 const EMERGENCY = "emergency-quest";
+const BODY_CHECK = "monthly-body-check";
+/** Monthly check reminders ring at 09:00 hunter-local, not at the exact moment it falls due. */
+const MORNING_HOUR = 9;
 const QUEST_WARNING_LEAD_MS = 3 * 3_600_000;
 const PENALTY_WARNING_LEAD_MS = 30 * 60_000;
 
 /**
  * Keeps the shell's local notifications in step with the game state
  * (docs/PLAN.md → Phase 3): a warning 3 hours before the reset while the daily
- * quest is unfinished, and one 30 minutes before an active penalty runs out.
+ * quest is unfinished, one 30 minutes before an active penalty runs out, and
+ * the monthly body check reminder (phase 10).
  * Outside the shell these calls do nothing.
  */
 export function useQuestNotifications(hunter: Hunter, quest: Quest | null | undefined): void {
@@ -62,4 +66,22 @@ export function useQuestNotifications(hunter: Hunter, quest: Quest | null | unde
       cancelNotification(EMERGENCY);
     }
   }, [emergencyAt]);
+
+  // Phase 10: the monthly height-and-weight check, on the morning it falls due.
+  const lastCheck = hunter.lastBodyCheckAt ?? null;
+  useEffect(() => {
+    if (lastCheck === null) return;
+    const due = new Date(lastCheck + BODY_CHECK_DAYS * 86_400_000);
+    due.setHours(MORNING_HOUR, 0, 0, 0);
+    if (due.getTime() > Date.now()) {
+      scheduleNotification({
+        id: BODY_CHECK,
+        title: "[Status Check]",
+        body: "Monthly status check: measure your height and weight, Player.",
+        at: due.getTime(),
+      });
+    } else {
+      cancelNotification(BODY_CHECK);
+    }
+  }, [lastCheck]);
 }

@@ -1,12 +1,12 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
-import { Avatar } from "@/components/hunter/Avatar";
+import { PublicAvatar } from "@/components/hunter/HunterAvatar";
 import { HunterGate } from "@/components/hunter/HunterGate";
 import { useNoticeQueue } from "@/components/hunter/NoticeQueue";
-import { Bar, NamePlate, ScreenHeader } from "@/components/system/parts";
+import { ScreenHeader, StatTile } from "@/components/system/parts";
 import { Hl, SystemButton, SystemWindow } from "@/components/system/SystemWindow";
 import { devRefreshBoards, getMyRank, type BoardEntry } from "@/lib/api";
 import { usingEmulators } from "@/lib/auth";
@@ -54,92 +54,116 @@ function Rankings({ uid, hunter }: { uid: string; hunter: Hunter }) {
 
   const entries = board.data?.entries ?? [];
   const metric = tab === "weekly" ? "weeklyXp" : "power";
+  const unit = tab === "weekly" ? "XP" : "PW";
   const myPosition = mine.data ? (tab === "global" ? mine.data.global : tab === "country" ? mine.data.country : mine.data.weekly) : null;
+  const myIndex = entries.findIndex((e) => e.uid === uid);
+  // The gap to the hunter one place above, when both are on the board.
+  const ahead = myIndex > 0 ? entries[myIndex - 1][metric] - entries[myIndex][metric] + 1 : null;
+  const myValue = myIndex >= 0 ? entries[myIndex][metric] : null;
+  const tabs = [
+    ["global", "Global"],
+    ["country", hunter.country ? countryName(hunter.country) : "Country"],
+    ["weekly", "This week"],
+  ] as const;
+  const tabIndex = tabs.findIndex(([id]) => id === tab);
 
   return (
-    <main className="flex flex-1 flex-col gap-6 px-4 py-6 pb-28">
+    <main className="flex flex-1 flex-col gap-6 px-4 pb-40">
       <ScreenHeader
         eyebrow="Hunter Association"
         title="Hunter rankings"
         tiles={[
-          { label: "Rank", value: hunter.rank, tone: "text-sys-gold" },
+          { label: "Position", value: myPosition ? `#${myPosition.toLocaleString()}` : "–", tone: "text-sys-gold" },
           // Mirrors functions/src/program/ranking.ts → power().
           { label: "Power", value: (Math.floor((hunter.ranked?.xp ?? 0) / 10) + (hunter.shadowPower ?? 0)).toLocaleString() },
           { label: "Week XP", value: (hunter.ranked?.week.xp ?? 0).toLocaleString() },
         ]}
       />
 
-      <div role="tablist" aria-label="Board" className="mx-auto flex w-full max-w-[30rem] gap-2">
-        {(
-          [
-            ["global", "Global"],
-            ["country", hunter.country ? countryName(hunter.country) : "My country"],
-            ["weekly", "This week"],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            role="tab"
-            type="button"
-            aria-selected={tab === id}
-            onClick={() => setTab(id)}
-            className={`min-h-11 flex-1 truncate border px-2 text-xs tracking-wider uppercase ${
-              tab === id ? "border-[#9fe6ff] bg-[var(--bar-selected)] shadow-[0_0_8px_rgb(95_208_240/0.4)]" : "border-[var(--bar-rim)] bg-[var(--bar-fill)]"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {tab === "country" && !hunter.country ? (
-        <SystemWindow title="Notice">
-          <p>[Set your country on the Hunter page to join a country board.]</p>
-        </SystemWindow>
-      ) : board.isPending ? (
-        <p className="text-center text-sm opacity-70">Loading the board…</p>
-      ) : entries.length === 0 ? (
-        <SystemWindow title="Notice">
-          <p>[No ranked hunters yet. Only camera-, sensor- and GPS-verified training counts toward the rankings.]</p>
-        </SystemWindow>
-      ) : (
-        <>
-          <Podium entries={entries.slice(0, 3)} metric={metric} me={uid} onOpen={setProfile} />
-          <ol className="mx-auto w-full max-w-[30rem] space-y-1.5" start={4} aria-label="Positions 4 and below">
-            {entries.slice(3).map((e, i) => (
-              <Row key={e.uid} position={i + 4} entry={e} metric={metric} me={e.uid === uid} onOpen={() => setProfile(e)} />
+      <SystemWindow title="Leaderboard" icon="none">
+        <div className="-mx-[7%] space-y-5">
+          {/* Segmented tabs with a sliding highlight. */}
+          <div role="tablist" aria-label="Board" className="relative grid grid-cols-3 border border-[var(--bar-rim)] bg-[var(--slot-fill)] p-1">
+            <span
+              aria-hidden="true"
+              className="absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] border border-[#9fe6ff] bg-[var(--bar-selected)] shadow-[0_0_10px_rgb(95_208_240/0.45)] transition-transform duration-300 ease-out"
+              style={{ transform: `translateX(${tabIndex * 100}%)` }}
+            />
+            {tabs.map(([id, label]) => (
+              <button
+                key={id}
+                role="tab"
+                type="button"
+                aria-selected={tab === id}
+                onClick={() => setTab(id)}
+                className={`relative min-h-10 cursor-pointer truncate px-2 text-[0.68rem] tracking-[0.15em] uppercase transition-opacity ${tab === id ? "" : "opacity-65 hover:opacity-100"}`}
+              >
+                {label}
+              </button>
             ))}
-          </ol>
-          {board.data && (
-            <p className="text-center text-[0.7rem] opacity-60">Updated {new Date(board.data.updatedAt).toLocaleTimeString()}</p>
+          </div>
+
+          {tab === "country" && !hunter.country ? (
+            <Empty>[Set your country on the Program page to join a country board.]</Empty>
+          ) : board.isPending ? (
+            <p className="py-6 text-center text-sm opacity-70">Loading the board…</p>
+          ) : entries.length === 0 ? (
+            <Empty>[No ranked hunters yet. Only camera-, sensor- and GPS-verified training counts toward the rankings.]</Empty>
+          ) : (
+            <>
+              <Podium entries={entries.slice(0, 3)} metric={metric} unit={unit} me={uid} onOpen={setProfile} />
+              {entries.length > 3 && (
+                <ol className="divide-y divide-white/[0.07] border border-[var(--bar-rim)]/60 bg-[rgb(5_12_28/0.45)]" aria-label="Positions 4 and below">
+                  {entries.slice(3).map((e, i) => (
+                    <Row key={e.uid} position={i + 4} entry={e} metric={metric} unit={unit} me={e.uid === uid} onOpen={() => setProfile(e)} />
+                  ))}
+                </ol>
+              )}
+              <div className="flex items-center justify-center gap-3 text-[0.65rem] tracking-wider uppercase opacity-60">
+                {board.data && <span>Updated {new Date(board.data.updatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>}
+                {usingEmulators && (
+                  <button type="button" className="min-h-8 cursor-pointer underline underline-offset-2" onClick={() => !refresh.isPending && refresh.mutate()}>
+                    Dev: refresh
+                  </button>
+                )}
+              </div>
+            </>
           )}
-        </>
-      )}
-
-      {usingEmulators && (
-        <div className="flex justify-center">
-          <SystemButton onClick={() => !refresh.isPending && refresh.mutate()}>Dev: refresh boards</SystemButton>
         </div>
-      )}
+      </SystemWindow>
 
-      {/* Sits just above the tab bar. */}
-      <div className="fixed inset-x-0 bottom-[calc(3.5rem+1px+env(safe-area-inset-bottom))] z-30 bg-void/90 px-4 py-2 backdrop-blur">
-        <p className="mx-auto flex min-h-11 max-w-[30rem] items-center justify-between border border-[#9fe6ff] bg-[var(--bar-selected)] px-3 text-sm uppercase shadow-[0_0_10px_rgb(95_208_240/0.45)]">
-          <span className="truncate">
-            You · <span className="opacity-85">{hunter.displayName}</span>
+      {/* Your standing, pinned just above the tab bar. */}
+      <div className="fixed inset-x-0 bottom-[calc(6.25rem+env(safe-area-inset-bottom))] z-30 px-4">
+        <div
+          className="mx-auto flex min-h-14 max-w-[30rem] items-center gap-3 border border-[#9fe6ff]/80 bg-[#071a33]/95 px-3 py-2 uppercase backdrop-blur"
+          style={{ boxShadow: "0 0 14px var(--win-halo)" }}
+        >
+          <span className="min-w-12 font-mono text-xl font-semibold text-sys-gold" style={{ textShadow: "0 0 8px rgb(240 200 90 / 0.45)" }}>
+            {mine.data?.flagged ? "–" : myPosition ? `#${myPosition.toLocaleString()}` : tab === "country" && !hunter.country ? "–" : "…"}
           </span>
-          <span className="font-mono">
-            {mine.data?.flagged ? (
-              <span className="text-penalty">Under review</span>
-            ) : myPosition ? (
-              `#${myPosition.toLocaleString()}`
-            ) : tab === "country" && !hunter.country ? (
-              "–"
-            ) : (
-              "…"
-            )}
+          <RankGem rank={hunter.rank} />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[0.8rem] tracking-wide">{hunter.displayName}</span>
+            <span className="block truncate text-[0.62rem] tracking-wider opacity-70">
+              {mine.data?.flagged ? (
+                <span className="text-penalty">Under review</span>
+              ) : ahead !== null ? (
+                <>
+                  <span className="text-sys-green">+{ahead.toLocaleString()} {unit}</span> to pass #{myIndex}
+                </>
+              ) : myIndex === 0 ? (
+                "Top of the board"
+              ) : (
+                "Your standing"
+              )}
+            </span>
           </span>
-        </p>
+          {myValue !== null && (
+            <span className="font-mono text-sm">
+              {myValue.toLocaleString()} <span className="text-[0.6rem] opacity-60">{unit}</span>
+            </span>
+          )}
+        </div>
       </div>
 
       {profile && <Profile entry={profile} onClose={() => setProfile(null)} />}
@@ -157,51 +181,102 @@ const RANK_COLOR: Record<string, string> = {
   E: "var(--sys-border-dim)",
 };
 
+/** Podium medal colours: gold, silver, bronze. */
+const MEDAL = ["#f3c95a", "#cfd8e6", "#d48a55"];
+
+function Empty({ children }: { children: ReactNode }) {
+  return <p className="px-2 py-4 text-center text-[0.85em] opacity-80">{children}</p>;
+}
+
+/** Hunter rank letter in a small glowing diamond, coloured by rank. */
+function RankGem({ rank, size = "size-8" }: { rank: string; size?: string }) {
+  const color = RANK_COLOR[rank];
+  return (
+    <span className={`relative grid shrink-0 place-items-center ${size}`} aria-label={`Rank ${rank}`}>
+      <span aria-hidden="true" className="absolute inset-[14%] rotate-45 border bg-[var(--slot-fill)]" style={{ borderColor: color, boxShadow: `0 0 6px ${color}` }} />
+      <span className="relative text-[0.7rem] font-bold" style={{ color }}>
+        {rank}
+      </span>
+    </span>
+  );
+}
+
 function Change({ change }: { change: number | null }) {
-  if (change === null) return <span className="text-[0.65rem] text-sys-gold">NEW</span>;
-  if (change === 0) return <span className="text-[0.7rem] opacity-50" aria-label="No change">–</span>;
+  if (change === null) return <span className="text-[0.6rem] tracking-wider text-sys-gold">NEW</span>;
+  if (change === 0) return <span className="text-[0.65rem] opacity-50" aria-label="No change">–</span>;
   return change > 0 ? (
-    <span className="text-[0.7rem] text-sys-green" aria-label={`Up ${change}`}>
+    <span className="text-[0.65rem] text-sys-green" aria-label={`Up ${change}`}>
       ▲{change}
     </span>
   ) : (
-    <span className="text-[0.7rem] text-penalty" aria-label={`Down ${-change}`}>
+    <span className="text-[0.65rem] text-penalty" aria-label={`Down ${-change}`}>
       ▼{-change}
     </span>
   );
 }
 
+/** Top three on stepped pedestals: 2 · 1 · 3, the winner tallest and crowned. */
 function Podium({
   entries,
   metric,
+  unit,
   me,
   onOpen,
 }: {
   entries: BoardEntry[];
   metric: "power" | "weeklyXp";
+  unit: string;
   me: string;
   onOpen: (e: BoardEntry) => void;
 }) {
+  const STEP = ["h-24", "h-16", "h-12"];
   return (
-    <ol className="mx-auto grid w-full max-w-[30rem] grid-cols-3 items-end gap-2" aria-label="Top three">
+    <ol className="grid grid-cols-3 items-end gap-1.5 pt-2" aria-label="Top three">
       {entries.map((e, i) => {
-        const national = e.title === "National Level Hunter";
+        const medal = MEDAL[i];
+        const isMe = e.uid === me;
         return (
           <li key={e.uid} className={i === 0 ? "order-2" : i === 1 ? "order-1" : "order-3"}>
-            <button type="button" onClick={() => onOpen(e)} className="block w-full">
-              <NamePlate
-                highlight={national ? "var(--shadow-purple-hl)" : e.uid === me ? "var(--sys-green)" : undefined}
-                className={`flex flex-col items-center px-1.5 pb-2.5 ${i === 0 ? "pt-4" : "pt-2.5"}`}
+            <button
+              type="button"
+              onClick={() => onOpen(e)}
+              aria-label={`Number ${i + 1}, ${e.displayName}, ${e.rank}-rank, ${e[metric].toLocaleString()} ${unit}`}
+              className="group flex w-full cursor-pointer flex-col items-center"
+            >
+              {i === 0 && (
+                <svg viewBox="0 0 24 14" className="mb-0.5 w-7" fill={medal} aria-hidden="true" style={{ filter: `drop-shadow(0 0 4px ${medal})` }}>
+                  <path d="M2 13 1 3l6 4 5-6 5 6 6-4-1 10H2Z" />
+                </svg>
+              )}
+              <div className="relative">
+                <span aria-hidden="true" className="absolute inset-x-1 bottom-0 h-3 rounded-[50%] blur-md" style={{ background: medal, opacity: 0.45 }} />
+                <PublicAvatar entry={e} className={`relative w-24 transition-transform group-hover:-translate-y-0.5 ${i === 0 ? "h-40" : "h-32"}`} />
+              </div>
+              <span className={`mt-1 w-full truncate px-0.5 text-center text-[0.72rem] leading-tight tracking-wide uppercase ${isMe ? "text-sys-green" : ""}`}>
+                {e.displayName}
+              </span>
+              <span className="mt-0.5 font-mono text-[0.72rem]">
+                {e[metric].toLocaleString()} <span className="text-[0.55rem] opacity-60">{unit}</span>
+              </span>
+              {/* Pedestal */}
+              <div
+                className={`relative mt-1.5 flex w-full flex-col items-center justify-start gap-1 border-x border-t pt-1.5 ${STEP[i]}`}
+                style={{
+                  borderColor: medal,
+                  background: `linear-gradient(180deg, color-mix(in srgb, ${medal} 28%, transparent), transparent)`,
+                  boxShadow: `0 -4px 14px -6px ${medal}`,
+                }}
               >
-                <span className="font-mono text-sm text-[var(--plate-tan)]">No. {i + 1}</span>
-                <Avatar hunter={{ rank: e.rank, stats: e.stats }} className={i === 0 ? "w-16" : "w-12"} />
-                <span className="mt-1 w-full truncate text-[0.8rem] leading-tight">{e.displayName}</span>
-                <span className="text-[0.7rem] leading-tight" style={{ color: RANK_COLOR[e.rank] }}>
-                  {e.rank}-rank hunter
+                <span className="font-mono text-2xl leading-none font-bold" style={{ color: medal, textShadow: `0 0 8px ${medal}` }}>
+                  {i + 1}
                 </span>
-                <span className="mt-1 font-mono text-xs font-normal opacity-90">{e[metric].toLocaleString()}</span>
-                <Change change={e.change} />
-              </NamePlate>
+                <span className="flex items-center gap-1">
+                  <span className="text-[0.6rem] font-bold" style={{ color: RANK_COLOR[e.rank] }}>
+                    {e.rank}
+                  </span>
+                  <Change change={e.change} />
+                </span>
+              </div>
             </button>
           </li>
         );
@@ -214,77 +289,86 @@ function Row({
   position,
   entry,
   metric,
+  unit,
   me,
   onOpen,
 }: {
   position: number;
   entry: BoardEntry;
   metric: "power" | "weeklyXp";
+  unit: string;
   me: boolean;
   onOpen: () => void;
 }) {
   return (
     <li>
-      <Bar
+      <button
+        type="button"
         onClick={onOpen}
-        state={me ? "selected" : "normal"}
-        icon={
-          <span className="text-xs font-bold" style={{ color: RANK_COLOR[entry.rank] }}>
-            {entry.rank}
-          </span>
-        }
-        label={
-          <>
-            <span className="mr-2 font-mono text-[0.85em] opacity-70">{position}</span>
+        className={`flex min-h-14 w-full cursor-pointer items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-white/5 ${
+          me ? "bg-[var(--bar-selected)] shadow-[inset_3px_0_0_var(--sys-line-peak)]" : ""
+        }`}
+      >
+        <span className="w-7 shrink-0 text-center font-mono text-sm opacity-75">{position}</span>
+        <RankGem rank={entry.rank} />
+        <span className="min-w-0 flex-1 uppercase">
+          <span className={`block truncate text-[0.8rem] tracking-wide ${me ? "text-sys-green" : ""}`}>
             {entry.displayName}
-          </>
-        }
-        sub={entry.title ?? undefined}
-        value={
-          <>
-            <span className="block">{entry[metric].toLocaleString()}</span>
-            <Change change={entry.change} />
-          </>
-        }
-      />
+            {me && <span className="ml-1.5 text-[0.6rem] opacity-80">(you)</span>}
+          </span>
+          <span className="block truncate text-[0.62rem] tracking-wider opacity-60">
+            {entry.title ?? `Lv ${entry.level}`}
+          </span>
+        </span>
+        <span className="shrink-0 text-right leading-tight">
+          <span className="block font-mono text-sm">
+            {entry[metric].toLocaleString()} <span className="text-[0.55rem] opacity-60">{unit}</span>
+          </span>
+          <Change change={entry.change} />
+        </span>
+      </button>
     </li>
   );
 }
 
 const STAT_LABEL: Record<string, string> = {
-  strength: "Strength",
-  agility: "Agility",
-  sense: "Sense",
-  vitality: "Vitality",
-  intelligence: "Intelligence",
+  strength: "STR",
+  agility: "AGI",
+  sense: "SEN",
+  vitality: "VIT",
+  intelligence: "INT",
 };
 
 /** A hunter's public profile (§7): only what the public ranking copy holds. */
 function Profile({ entry, onClose }: { entry: BoardEntry; onClose: () => void }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 px-4" role="dialog" aria-modal="true" aria-label={entry.displayName}>
-      <div className="w-full">
+    <div
+      className="fixed inset-0 z-50 flex animate-[sys-fade_200ms_ease-out] items-center justify-center bg-black/90 px-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-label={entry.displayName}
+      onClick={onClose}
+    >
+      <div className="w-full max-w-[30rem]" onClick={(e) => e.stopPropagation()}>
         <SystemWindow title="Hunter" icon="none">
-          <Avatar hunter={{ rank: entry.rank, stats: entry.stats }} className="mx-auto w-28" />
-          <p className="mt-2 text-lg font-semibold">{entry.displayName}</p>
-          {entry.title && <p className="text-[0.8em] text-sys-gold">[{entry.title}]</p>}
-          <p className="mt-2 text-[0.85em]">
-            Rank <Hl tone="green">{entry.rank}</Hl> · Lv {entry.level} · Power {entry.power.toLocaleString()}
-            {entry.country && <> · {countryName(entry.country)}</>}
-          </p>
-          <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-1 text-left text-[0.8em]">
-            {Object.entries(STAT_LABEL).map(([key, label]) => (
-              <div key={key} className="flex justify-between">
-                <dt className="opacity-75">{label}</dt>
-                <dd className="font-mono">{entry.stats[key as keyof typeof entry.stats]}</dd>
-              </div>
-            ))}
-            <div className="flex justify-between">
-              <dt className="opacity-75">Shadows</dt>
-              <dd className="font-mono">{entry.shadowCount}</dd>
-            </div>
+          <PublicAvatar entry={entry} interactive className="mx-auto h-52 w-full" />
+          <div className="mt-2 flex items-center justify-center gap-2">
+            <RankGem rank={entry.rank} size="size-9" />
+            <p className="text-lg font-semibold tracking-wide uppercase">{entry.displayName}</p>
+          </div>
+          {entry.title && <p className="text-[0.75em] tracking-wider text-sys-gold uppercase">[{entry.title}]</p>}
+          {entry.country && <p className="mt-0.5 text-[0.7em] tracking-wider uppercase opacity-70">{countryName(entry.country)}</p>}
+          <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
+            <StatTile label="Level" value={entry.level} />
+            <StatTile label="Power" value={entry.power.toLocaleString()} />
+            <StatTile label="Shadows" value={entry.shadowCount} tone="text-sys-purple" />
           </dl>
-          <div className="mt-6 flex justify-center">
+          <dl className="mt-2 grid grid-cols-5 gap-1.5 text-center">
+            {Object.entries(STAT_LABEL).map(([key, label]) => (
+              <StatTile key={key} label={label} value={entry.stats[key as keyof typeof entry.stats]} />
+            ))}
+          </dl>
+          <div className="mt-5 flex justify-center">
             <SystemButton primary onClick={onClose}>
               Close
             </SystemButton>

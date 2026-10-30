@@ -6,7 +6,13 @@ import { onSchedule } from "firebase-functions/v2/scheduler";
 import { deleteAccount as removeAccount } from "./hunters/account.js";
 import { claimRaid as claim, startRaid as raid, upgradeShadow as upgrade } from "./hunters/army.js";
 import { completeAwakening as awaken } from "./hunters/awakening.js";
-import { logWeighIn as weighIn, updateOwnedEquipment as setOwned } from "./hunters/body.js";
+import {
+  logBodyCheck as bodyCheck,
+  logWeighIn as weighIn,
+  setShowBuild as showBuild,
+  updateAppearance as setAppearance,
+  updateOwnedEquipment as setOwned,
+} from "./hunters/body.js";
 import { submitCardio as logCardio } from "./hunters/cardio.js";
 import { arise as extract, startChallenge as challenge, submitChallenge as finishChallenge } from "./hunters/challenge.js";
 import { submitFeedback as checkStatus, trackGearClick as logGearClick } from "./hunters/feedback.js";
@@ -142,6 +148,9 @@ const withNow =
   };
 
 export const setNearby = signedInCall("setNearby", async (uid, request) => optIn(adminDb(), uid, request.data));
+export const logBodyCheck = signedInCall("logBodyCheck", withNow(bodyCheck));
+export const updateAppearance = signedInCall("updateAppearance", withNow(setAppearance));
+export const setShowBuild = signedInCall("setShowBuild", withNow(showBuild));
 export const updatePresence = signedInCall("updatePresence", withNow(presence));
 export const getNearbyHunters = signedInCall("getNearbyHunters", async (uid) => {
   const db = adminDb();

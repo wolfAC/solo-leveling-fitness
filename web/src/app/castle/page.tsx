@@ -5,8 +5,8 @@ import { ChallengeRunner } from "@/components/hunter/ChallengeRunner";
 import { HunterGate } from "@/components/hunter/HunterGate";
 import { useNoticeQueue } from "@/components/hunter/NoticeQueue";
 import { hiddenNotices } from "@/components/hunter/RewardNotices";
-import { Gauge, GoldPanel, ScreenHeader } from "@/components/system/parts";
-import { Hl, SystemWindow } from "@/components/system/SystemWindow";
+import { Gauge, ScreenHeader } from "@/components/system/parts";
+import { Hl, Rule, SystemWindow } from "@/components/system/SystemWindow";
 import type { ChallengeResult } from "@/lib/api";
 import { castleFloor, EXERCISE_NAME, GRADES, type Hunter } from "@/lib/game";
 import { formatDuration } from "@/lib/geo/route";
@@ -53,20 +53,20 @@ function Castle({ hunter }: { hunter: Hunter }) {
     );
 
   return (
-    <main className="flex flex-1 flex-col gap-6 px-4 py-6" data-era="monarch">
+    <main className="flex flex-1 flex-col gap-6 px-4 py-6">
 
       <ScreenHeader
         eyebrow="Regular quest"
         title="Demon Castle"
-        accent="var(--rank-gold)"
         tiles={[
-          { label: "Floor", value: `${castle.floor}/100`, tone: "text-rank-gold" },
+          { label: "Floor", value: `${castle.floor}/100`, tone: "text-sys-gold" },
           { label: "Keys", value: keys },
-          { label: "Next boss", value: castle.floor >= 100 ? "—" : `F${Math.ceil((castle.floor + 1) / 10) * 10}`, tone: "text-[#ff8a5c]" },
+          { label: "Next boss", value: castle.floor >= 100 ? "—" : `F${Math.ceil((castle.floor + 1) / 10) * 10}`, tone: "text-penalty" },
         ]}
       />
 
-      <GoldPanel title="Next floor">
+      <SystemWindow title="Next floor" icon="none">
+        <div className="space-y-3 text-left">
         {!canEnter ? (
           <p>[The gate is sealed. A Demon Castle Key from a Blessed Random Box opens it.]</p>
         ) : castle.floor >= 100 ? (
@@ -78,14 +78,15 @@ function Castle({ hunter }: { hunter: Hunter }) {
               <br />
               Climb the Demon Castle! ({castle.floor}/100)]
             </p>
-            <Gauge value={castle.floor / 100} label="Floors cleared" color="var(--rank-gold)" />
+            <Gauge value={castle.floor / 100} label="Floors cleared" />
             <p className="opacity-90">{castle.unlocked ? `Highest floor cleared: ${castle.floor}.` : "Entering uses your Demon Castle Key."}</p>
-            <div className="border-t border-rank-gold/40 pt-3">
-              <p>Floor {next.floor} requirements:</p>
+            <Rule />
+            <div>
+              <p className="text-sys-green">Floor {next.floor} requirements:</p>
               <p>
                 -{EXERCISE_NAME[next.exercise]} ×{next.reps} within {formatDuration(next.seconds)}
               </p>
-              {next.boss && <p className="text-[#ff8a5c]">-Boss: {next.boss}</p>}
+              {next.boss && <p className="text-penalty">-Boss: {next.boss}</p>}
             </div>
             <div className="flex justify-center pt-2">
               <ChallengeRunner
@@ -99,9 +100,10 @@ function Castle({ hunter }: { hunter: Hunter }) {
             </div>
           </>
         )}
-      </GoldPanel>
+        </div>
+      </SystemWindow>
 
-      <GoldPanel title="Floors">
+      <SystemWindow title="Floors" icon="none">
         <ol className="grid grid-cols-10 gap-[3px]" aria-label="Castle floors">
           {FLOORS.map((f) => {
             const cleared = f <= castle.floor;
@@ -113,19 +115,21 @@ function Castle({ hunter }: { hunter: Hunter }) {
                 aria-label={`Floor ${f}${boss ? ", boss" : ""}${cleared ? ", cleared" : ""}`}
                 className={`grid aspect-square place-items-center border text-[0.55rem] ${
                   cleared
-                    ? "border-rank-gold/70 bg-rank-gold/25 text-rank-gold"
+                    ? "border-[var(--sys-line-peak)]/70 bg-[var(--bar-selected)] text-white"
                     : nextFloor
-                      ? "border-rank-gold text-rank-gold shadow-[0_0_6px_var(--rank-gold)]"
-                      : "border-rank-gold/15 text-rank-gold/35"
-                } ${boss ? "font-bold" : ""}`}
+                      ? "border-[#9fe6ff] text-white shadow-[0_0_8px_rgb(95_208_240/0.6)]"
+                      : "border-[var(--bar-rim)] bg-[var(--slot-fill)] text-white/35"
+                } ${boss ? "font-bold text-penalty" : ""}`}
               >
                 {boss ? "◆" : f}
               </li>
             );
           })}
         </ol>
-        <p className="text-[0.8em] opacity-80">◆ Boss floor: its shadow joins your army.</p>
-      </GoldPanel>
+        <p className="mt-3 text-[0.8em] opacity-80">
+          <span className="text-penalty">◆</span> Boss floor: its shadow joins your army.
+        </p>
+      </SystemWindow>
       {notices.overlay}
     </main>
   );

@@ -44,7 +44,7 @@ function QuestLog({ hunter }: { hunter: Hunter }) {
           <ul className="mb-4 space-y-1.5 text-[0.9em]">
             {cleared.map((q) => (
               <li key={q.title}>
-                <Bar icon={<span className="text-sys-gold">★</span>} label={<Hl tone="gold">{q.title}</Hl>} value="Clear" />
+                <Bar icon={<span className="icon-twinkle text-sys-gold">★</span>} label={<Hl tone="gold">{q.title}</Hl>} value="Clear" />
               </li>
             ))}
           </ul>

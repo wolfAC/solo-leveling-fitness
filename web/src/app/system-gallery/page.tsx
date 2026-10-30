@@ -2,7 +2,9 @@
 
 import { notFound } from "next/navigation";
 
+import { Avatar3D } from "@/components/avatar3d";
 import { Avatar } from "@/components/hunter/Avatar";
+import { DEFAULT_APPEARANCE } from "@/lib/avatar";
 import { Hl, SystemWindow, type Era } from "@/components/system/SystemWindow";
 import {
   DailyQuestWindow,
@@ -35,6 +37,31 @@ export default function SystemGalleryPage() {
               className="w-28"
             />
             <figcaption>Rank {rank}</figcaption>
+          </figure>
+        ))}
+      </div>
+
+      <h2 className="mt-12 mb-4 text-sm tracking-widest text-sys-blue uppercase">3D avatar</h2>
+      <div className="flex flex-wrap gap-4">
+        {[
+          { label: "E · BMI 16 · 160 cm", rank: "E", bmi: 16, heightCm: 160, muscle: 0 },
+          { label: "C · BMI 22 · 175 cm", rank: "C", bmi: 22, heightCm: 175, muscle: 0.4 },
+          { label: "B · BMI 27 · 182 cm", rank: "B", bmi: 27, heightCm: 182, muscle: 0.6 },
+          { label: "S · BMI 34 · 190 cm", rank: "S", bmi: 34, heightCm: 190, muscle: 1 },
+        ].map((c, i) => (
+          <figure key={c.label} className="text-center text-xs">
+            <Avatar3D
+              appearance={{ ...DEFAULT_APPEARANCE, hairStyle: ["spiky", "short", "swept", "long"][i], facialHair: ["none", "stubble", "goatee", "short-beard"][i] }}
+              heightCm={c.heightCm}
+              bmi={c.bmi}
+              muscle={c.muscle}
+              rank={c.rank}
+              interactive
+              showGrid
+              className="h-80 w-48"
+              label={`Hunter avatar, ${c.label}`}
+            />
+            <figcaption>{c.label}</figcaption>
           </figure>
         ))}
       </div>

@@ -47,7 +47,7 @@ export function HunterGate({
   return (
     <div
       data-era={hunter.data ? eraForRank(hunter.data.rank) : undefined}
-      className={`flex flex-1 flex-col ${nav ? "pb-[calc(4rem+env(safe-area-inset-bottom))]" : ""}`}
+      className={`flex flex-1 flex-col ${nav ? "pb-[calc(6rem+env(safe-area-inset-bottom))]" : ""}`}
     >
       {children({ user, hunter: hunter.data ?? null })}
       {nav && <BottomNav hunter={hunter.data!} />}

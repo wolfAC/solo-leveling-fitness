@@ -1,5 +1,6 @@
 import { expect } from "chai";
 
+import { DEFAULT_APPEARANCE } from "../src/program/avatar.js";
 import { addRankedXp, buildBoard, emptyRankState, power, RANKED_XP_DAILY_CAP, weekIdFor } from "../src/program/ranking.js";
 
 describe("rankings", () => {
@@ -31,7 +32,7 @@ describe("rankings", () => {
   });
 
   it("shows movement since last week", () => {
-    const row = (uid: string) => ({ uid, displayName: uid, title: null, rank: "E", level: 1, power: 1, weeklyXp: 0, shadowCount: 0, country: null, stats: {} });
+    const row = (uid: string) => ({ uid, displayName: uid, title: null, rank: "E", level: 1, power: 1, weeklyXp: 0, shadowCount: 0, country: null, stats: {}, appearance: DEFAULT_APPEARANCE, build: null });
     const board = buildBoard([row("a"), row("b"), row("c")], { a: 2, b: 2, z: 1 });
     expect(board.map((e) => e.change)).to.deep.equal([1, 0, null]);
   });

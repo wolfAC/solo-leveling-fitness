@@ -7,6 +7,8 @@
  * lift anyone up the boards.
  */
 
+import type { Appearance, Build } from "./avatar.js";
+
 /** Ranked XP a hunter can add in one local day (§6 anti-cheat: daily caps). */
 export const RANKED_XP_DAILY_CAP = 600;
 /** A week this far above a full-cap week can't be real: flag for review. */
@@ -64,6 +66,9 @@ export interface BoardEntry {
   shadowCount: number;
   country: string | null;
   stats: Record<string, number>;
+  /** Phase 10: the avatar's look, and its build only when the hunter opted in. */
+  appearance: Appearance;
+  build: Build | null;
   /** Places moved since last week's snapshot: positive is up, null is new. */
   change: number | null;
 }

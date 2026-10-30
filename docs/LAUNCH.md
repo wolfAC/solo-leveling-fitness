@@ -88,7 +88,7 @@ Then check:
   > · Global, country and weekly leaderboards that count verified activity only
   > · Optional Nearby hunters and parties for adults, with no exact location and preset messages only
 - **Keywords (iOS, 100 chars):** `fitness rpg,workout game,level up,quest,push ups,running,gamified,home workout,rep counter,hunter`
-- **Screenshots** (6.9" and 6.5" iPhone, plus a Play phone): Home quest board, camera rep session, dungeon run map, shadow army, rankings, level-up notice.
+- **Screenshots** (6.9" and 6.5" iPhone, plus a Play phone): Home quest board, the 3D avatar editor, camera rep session, dungeon run map, shadow army, rankings, level-up notice.
 - **Privacy policy URL:** `https://<prod-host>/privacy/`. **Account deletion URL** (Play): the same page's "Deleting your account" section.
 - **Age rating:** 13+ (12+ on iOS, Teen on Play). There is user interaction through preset messages only, and no unrestricted web access.
 
@@ -99,12 +99,12 @@ Then check:
 | Data type | Collected | Linked to user | Tracking | Purpose |
 |---|---|---|---|---|
 | Name, email (sign-in) | Yes | Yes | No | App functionality |
-| Health (height, weight, BMI, safety and pain answers) | Yes | Yes | No | App functionality |
+| Health (height, weight, BMI, monthly body checks, safety and pain answers) | Yes | Yes | No | App functionality |
 | Fitness (workouts, steps used to check runs) | Yes | Yes | No | App functionality |
 | Precise location (run routes) | Yes | Yes | No | App functionality |
 | Coarse location (Nearby, opt-in) | Yes | Yes | No | App functionality |
 | User ID | Yes | Yes | No | App functionality |
-| Other user content (hunter name, preset messages, reports) | Yes | Yes | No | App functionality |
+| Other user content (hunter name, avatar look, preset messages, reports) | Yes | Yes | No | App functionality |
 | Product interaction (gear card taps) | Yes | Yes | No | Analytics |
 | Photos or videos | No: the camera is processed on device | — | — | — |
 

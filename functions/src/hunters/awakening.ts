@@ -3,6 +3,7 @@ import { HttpsError } from "firebase-functions/v2/https";
 import type { Schema } from "jsonschema";
 
 import { hunterRef, questRef, weighInRef } from "../lib/admin.js";
+import { DEFAULT_APPEARANCE, type Appearance } from "../program/avatar.js";
 import { isValidTimeZone, localDateKey, nextLocalMidnight } from "../lib/time.js";
 import { validate } from "../lib/validate.js";
 import { bmi, bmiBand } from "../program/bmi.js";
@@ -12,6 +13,7 @@ import { emptyRankState } from "../program/ranking.js";
 import { OWNABLE_EQUIPMENT_IDS, unlockedEquipment } from "../program/training.js";
 import type { HunterDoc, QuestDoc } from "./model.js";
 import { buildQuest } from "./quests.js";
+import { appearanceSchema, bodyCheckRef } from "./body.js";
 import { writeRanking } from "./ranking.js";
 
 export interface AwakeningInput {
@@ -28,6 +30,8 @@ export interface AwakeningInput {
   ownedEquipment: string[];
   /** ISO 3166 alpha-2 from the device's locale; optional. */
   country?: string;
+  /** The avatar step; defaults are used when it is skipped. */
+  appearance?: Appearance;
 }
 
 const EQUIPMENT_IDS = OWNABLE_EQUIPMENT_IDS;
@@ -67,6 +71,7 @@ const schema: Schema = {
     },
     ownedEquipment: { type: "array", maxItems: EQUIPMENT_IDS.length, uniqueItems: true, items: { enum: EQUIPMENT_IDS } },
     country: { type: "string", pattern: "^[A-Z]{2}$" },
+    appearance: appearanceSchema,
   },
 };
 
@@ -147,6 +152,9 @@ export async function completeAwakening(db: Firestore, uid: string, data: unknow
     loadFlags: 0,
     flagged: false,
     lastWeighInDate: today,
+    appearance: input.appearance ?? DEFAULT_APPEARANCE,
+    lastBodyCheckAt: now,
+    showBuild: false,
     country: input.country ?? null,
     ranked: emptyRankState(),
     shadowPower: 0,
@@ -160,6 +168,7 @@ export async function completeAwakening(db: Firestore, uid: string, data: unknow
     tx.set(questRef(db, uid, today), quest);
     // The starting weight is the first point of the BMI history.
     tx.set(weighInRef(db, uid, today), { date: today, weightKg: input.weightKg, bmi: value, bmiBand: band, at: now });
+    tx.set(bodyCheckRef(db, uid, today.slice(0, 7)), { heightCm: input.heightCm, weightKg: input.weightKg, bmi: value, at: now });
     writeRanking(tx, db, uid, hunter, now);
     if (input.country) tx.set(db.collection("meta").doc("countries"), { codes: FieldValue.arrayUnion(input.country) }, { merge: true });
   });

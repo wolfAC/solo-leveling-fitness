@@ -1,16 +1,20 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { Avatar, AVATAR_STAGE_NAMES, avatarStage } from "@/components/hunter/Avatar";
+import { AVATAR_STAGE_NAMES, avatarStage } from "@/components/hunter/Avatar";
+import { MyAvatar } from "@/components/hunter/HunterAvatar";
 import { HunterGate } from "@/components/hunter/HunterGate";
 import { WeightHistory } from "@/components/hunter/WeightHistory";
 import { Gauge, ScreenHeader } from "@/components/system/parts";
 import { Hl, Rule, SystemButton, SystemWindow } from "@/components/system/SystemWindow";
-import { logWeighIn, setCountry, type WeighInResult } from "@/lib/api";
-import { BMI_LABEL, CARDIO_PHASE_NAMES, countryName, TRIALS, weighInDue, type Hunter } from "@/lib/game";
+import { logBodyCheck, setCountry, type BodyCheckResult } from "@/lib/api";
+import { BUILD_LABEL, buildFromBmi } from "@/lib/avatar";
+import { BMI_LABEL, bodyCheckDue, CARDIO_PHASE_NAMES, countryName, TRIALS, type Hunter } from "@/lib/game";
 import { useWeighIns } from "@/lib/hunter";
+import { useNow } from "@/lib/useNow";
 
 export default function HunterPage() {
   return <HunterGate need="hunter">{({ user, hunter }) => <Program uid={user.uid} hunter={hunter!} />}</HunterGate>;
@@ -21,6 +25,7 @@ export default function HunterPage() {
  * ladder with progress to the next trial, and the weigh-in with BMI history.
  */
 function Program({ uid, hunter }: { uid: string; hunter: Hunter }) {
+  const router = useRouter();
   const stage = avatarStage(hunter.rank);
   const phase = hunter.program.phase;
   const trial = TRIALS[phase];
@@ -39,10 +44,13 @@ function Program({ uid, hunter }: { uid: string; hunter: Hunter }) {
       />
 
       <SystemWindow title="Hunter" icon="none">
-        <Avatar hunter={hunter} className="mx-auto w-40" />
+        <MyAvatar hunter={hunter} showGrid className="mx-auto h-72 w-full" />
         <p className="mt-2 text-[0.85em]">
           [{AVATAR_STAGE_NAMES[stage]}] · Rank <Hl tone="green">{hunter.rank}</Hl> · Lv {hunter.level}
         </p>
+        <div className="mt-4 flex justify-center">
+          <SystemButton onClick={() => router.push("/appearance/")}>Edit appearance</SystemButton>
+        </div>
       </SystemWindow>
 
       <SystemWindow title="Program" icon="none">
@@ -89,27 +97,34 @@ function Program({ uid, hunter }: { uid: string; hunter: Hunter }) {
         )}
       </SystemWindow>
 
-      <WeighInWindow uid={uid} hunter={hunter} />
+      <BodyCheckWindow uid={uid} hunter={hunter} />
       <CountryWindow hunter={hunter} />
     </main>
   );
 }
 
-function WeighInWindow({ uid, hunter }: { uid: string; hunter: Hunter }) {
+/**
+ * The monthly body check (docs/PLAN.md → Phase 10): height and weight update
+ * the BMI, the plan and the avatar's height and build. It can be done any
+ * time; it is asked for every 30 days.
+ */
+function BodyCheckWindow({ uid, hunter }: { uid: string; hunter: Hunter }) {
   const queryClient = useQueryClient();
   const history = useWeighIns(uid);
-  const [value, setValue] = useState("");
+  const now = useNow(60_000);
+  const [height, setHeight] = useState(String(hunter.profile.heightCm));
+  const [weight, setWeight] = useState("");
   const save = useMutation({
-    mutationFn: (weightKg: number) => logWeighIn({ weightKg }),
+    mutationFn: (v: { heightCm: number; weightKg: number }) => logBodyCheck(v),
     onSuccess: () => {
-      setValue("");
+      setWeight("");
       void queryClient.invalidateQueries({ queryKey: ["weighIns", uid] });
     },
   });
-  const submit = () => {
-    const kg = Number(value);
-    if (kg >= 25 && kg <= 300) save.mutate(kg);
-  };
+  const h = Number(height);
+  const w = Number(weight);
+  const valid = h >= 120 && h <= 230 && w >= 25 && w <= 300;
+  const due = bodyCheckDue(hunter, now);
 
   // The awakening weight is the first point until a weigh-in exists.
   const points = history.data?.length
@@ -117,29 +132,39 @@ function WeighInWindow({ uid, hunter }: { uid: string; hunter: Hunter }) {
     : [{ date: hunter.awakeningStartedOn, weightKg: hunter.profile.weightKg, bmi: hunter.profile.bmi, bmiBand: hunter.profile.bmiBand }];
 
   return (
-    <SystemWindow title="Status update" icon="none">
+    <SystemWindow title="Body check">
       <p className="text-[0.85em]">
-        Weight {hunter.profile.weightKg} kg · BMI {hunter.profile.bmi} ({BMI_LABEL[hunter.profile.bmiBand]})
+        {hunter.profile.heightCm} cm · {hunter.profile.weightKg} kg · BMI {hunter.profile.bmi} ({BMI_LABEL[hunter.profile.bmiBand]})
       </p>
-      {weighInDue(hunter) && <p className="mt-2 text-[0.8em] text-sys-gold">[Re-weigh due: it has been two weeks.]</p>}
-      <div className="mt-4 flex items-end justify-center gap-2">
+      <p className="mt-1 text-[0.75em] opacity-80">{BUILD_LABEL[buildFromBmi(hunter.profile.bmi).build]}</p>
+      {due && <p className="mt-2 text-[0.8em] text-sys-gold">[Monthly status check: measure your height and weight.]</p>}
+      <div className="mt-4 flex flex-wrap items-end justify-center gap-2">
         <label className="text-[0.7em] tracking-wider uppercase">
-          Today&apos;s weight (kg)
+          Height (cm)
           <input
             inputMode="decimal"
-            value={value}
-            onChange={(e) => setValue(e.target.value.replace(/[^0-9.]/g, ""))}
-            className="sys-input mt-1 block min-h-11 w-28 px-2 text-base"
+            value={height}
+            onChange={(e) => setHeight(e.target.value.replace(/[^0-9.]/g, ""))}
+            className="sys-input mt-1 block min-h-11 w-24 px-2 text-base"
           />
         </label>
-        <SystemButton primary onClick={() => !save.isPending && submit()}>
-          {save.isPending ? "Saving…" : "Weigh in"}
+        <label className="text-[0.7em] tracking-wider uppercase">
+          Weight (kg)
+          <input
+            inputMode="decimal"
+            value={weight}
+            onChange={(e) => setWeight(e.target.value.replace(/[^0-9.]/g, ""))}
+            className="sys-input mt-1 block min-h-11 w-24 px-2 text-base"
+          />
+        </label>
+        <SystemButton primary disabled={!valid || save.isPending} onClick={() => valid && !save.isPending && save.mutate({ heightCm: h, weightKg: w })}>
+          {save.isPending ? "Saving…" : due ? "Submit check" : "Update"}
         </SystemButton>
       </div>
-      {save.data && <WeighInChange result={save.data} />}
+      {save.data && <BodyCheckChange hunter={hunter} result={save.data} />}
       {save.isError && (
         <p role="alert" className="mt-3 text-[0.8em] text-penalty normal-case">
-          {save.error instanceof Error ? save.error.message : "Could not save the weigh-in."}
+          {save.error instanceof Error ? save.error.message : "Could not save the body check."}
         </p>
       )}
       <Rule className="my-4" />
@@ -149,13 +174,32 @@ function WeighInWindow({ uid, hunter }: { uid: string; hunter: Hunter }) {
   );
 }
 
-function WeighInChange({ result }: { result: WeighInResult }) {
+/** "Status update": the avatar before and after the check, with the change. */
+function BodyCheckChange({ hunter, result }: { hunter: Hunter; result: BodyCheckResult }) {
   const diff = Math.round((result.weightKg - result.previous.weightKg) * 10) / 10;
+  const grew = Math.round((result.heightCm - result.previous.heightCm) * 10) / 10;
   return (
-    <p className="mt-3 text-[0.85em]" role="status">
-      [Status updated: {diff === 0 ? "no change" : `${diff > 0 ? "+" : ""}${diff} kg`}. BMI {result.bmi} (
-      {BMI_LABEL[result.bmiBand]}).]
-    </p>
+    <div className="mt-4" role="status">
+      <div className="grid grid-cols-2 gap-2">
+        {(
+          [
+            ["Before", result.previous],
+            ["Now", result],
+          ] as const
+        ).map(([label, b]) => (
+          <figure key={label}>
+            <MyAvatar hunter={hunter} body={{ heightCm: b.heightCm, bmi: b.bmi }} showGrid className="h-44 w-full" />
+            <figcaption className="mt-1 text-[0.7em]">
+              {label} · {BUILD_LABEL[b.build]}
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+      <p className="mt-3 text-[0.85em]">
+        [Status updated: {diff === 0 ? "weight unchanged" : `${diff > 0 ? "+" : ""}${diff} kg`}
+        {grew !== 0 && `, ${grew > 0 ? "+" : ""}${grew} cm`}. BMI {result.bmi} ({BMI_LABEL[result.bmiBand]}).]
+      </p>
+    </div>
   );
 }
 

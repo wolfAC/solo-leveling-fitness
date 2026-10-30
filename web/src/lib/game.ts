@@ -5,6 +5,7 @@ import equipmentCatalog from "@/data/equipment.json";
 import exerciseCatalog from "@/data/exercises.json";
 import questsCatalog from "@/data/quests.json";
 import shadowCatalog from "@/data/shadows.json";
+import type { Appearance } from "@/lib/avatar";
 
 export type Rank = "E" | "D" | "C" | "B" | "A" | "S";
 export type StatName = "strength" | "agility" | "sense" | "vitality" | "intelligence";
@@ -45,6 +46,10 @@ export interface Hunter {
   unlockedEquipment?: Record<string, number>;
   loads?: Record<string, { kg: number; successStreak: number; failStreak: number }>;
   lastWeighInDate?: string | null;
+  /** Phase 10: the 3D avatar's look, the last monthly body check, and whether others see the real build. */
+  appearance?: Appearance;
+  lastBodyCheckAt?: number;
+  showBuild?: boolean;
 
   wallet?: { gold: number; essence: number };
   items?: { castleKeys: number; elixirParts: number; elixirs: number };
@@ -176,12 +181,16 @@ export const TRIALS: Record<number, { label: string; distanceKm: number }> = {
 const PHASE_MIN_LEVEL: Record<number, number> = { 2: 6, 3: 11, 4: 21, 5: 36, 6: 51, 7: 71 };
 const TRIAL_MIN_DAYS = 10;
 
-const WEIGH_IN_DAYS = 14;
+/** Days between monthly body checks (height and weight); mirrors functions BODY_CHECK_DAYS. */
+export const BODY_CHECK_DAYS = 30;
 
-/** The fortnightly re-weigh is due (§4). */
-export function weighInDue(h: Hunter): boolean {
-  const last = h.lastWeighInDate ?? h.awakeningStartedOn;
-  return (Date.parse(h.currentQuestDate) - Date.parse(last)) / 86_400_000 >= WEIGH_IN_DAYS;
+/**
+ * Whether the monthly body check is due (phase 10). Hunters from before it
+ * count from their last weigh-in, or from awakening.
+ */
+export function bodyCheckDue(h: Hunter, now: number): boolean {
+  const last = h.lastBodyCheckAt ?? Date.parse(h.lastWeighInDate ?? h.awakeningStartedOn);
+  return now - last >= BODY_CHECK_DAYS * 86_400_000;
 }
 
 /** Whether the trial out of the current phase is open today. */

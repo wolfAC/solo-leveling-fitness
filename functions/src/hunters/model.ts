@@ -1,3 +1,4 @@
+import type { Appearance } from "../program/avatar.js";
 import type { BmiBand } from "../program/bmi.js";
 import type { Rank } from "../program/leveling.js";
 import type { SafetyStop } from "../program/feedbackRules.js";
@@ -83,6 +84,12 @@ export interface HunterDoc {
   flagged?: boolean;
   /** Local date of the last weigh-in; the app asks again after 14 days. */
   lastWeighInDate?: string | null;
+  /** Phase 10: the 3D avatar's chosen look. */
+  appearance?: Appearance;
+  /** UTC ms of the last monthly height-and-weight check. */
+  lastBodyCheckAt?: number;
+  /** Others see the real build only when this is on (off by default). */
+  showBuild?: boolean;
 
   // --- Rewards (docs/PLAN.md → §4c, §4d, §6). All maps on this document, so
   // the transactions that already read it pay nothing extra.

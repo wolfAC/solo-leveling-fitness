@@ -16,10 +16,30 @@ const PATHS: Record<string, string> = {
   "weighted-vest": "M8 4h8l2 4v12H6V8zM10 4v4h4V4M9 12h6",
 };
 
-export function EquipmentIcon({ id, className = "size-8" }: { id: string; className?: string }) {
+/**
+ * Each item's idle motion, acting out how it is used (globals.css → equip-*):
+ * weights are lifted, the rope turns, bands stretch, the kettlebell swings.
+ */
+const MOTION: Record<string, string> = {
+  bodyweight: "equip-jump",
+  "jump-rope": "equip-turn",
+  "resistance-bands": "equip-stretch",
+  "pull-up-bar": "equip-sway",
+  dumbbells: "equip-lift",
+  "ab-wheel-parallettes": "equip-roll",
+  kettlebell: "equip-swing",
+  "adjustable-bench": "equip-tilt",
+  "ez-bar": "equip-lift",
+  barbell: "equip-lift",
+  "weighted-vest": "equip-breathe",
+};
+
+export function EquipmentIcon({ id, className = "size-8", still = false }: { id: string; className?: string; still?: boolean }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
-      <path d={PATHS[id] ?? PATHS.bodyweight} />
+      <g className={still ? undefined : MOTION[id]}>
+        <path d={PATHS[id] ?? PATHS.bodyweight} />
+      </g>
     </svg>
   );
 }

@@ -6,7 +6,6 @@ import { useEffect, useState } from "react";
 
 import { availableBosses, type Hunter } from "@/lib/game";
 
-
 /** 24px line glyphs, drawn in the System's thin-stroke style. */
 const ICONS: Record<string, string> = {
   quest: "M7 3h10v18l-5-3-5 3zM10 8h4M10 12h4",
@@ -32,12 +31,24 @@ function Glyph({ name, className = "size-6" }: { name: string; className?: strin
   );
 }
 
-const Dot = () => <span className="absolute right-1/2 top-1.5 size-2 translate-x-4 rounded-full bg-sys-green shadow-[0_0_6px_var(--sys-green)]" />;
+/** Waiting-something marker: a small glowing diamond that pings. */
+function Badge({ className = "" }: { className?: string }) {
+  return (
+    <span aria-hidden="true" className={`absolute grid size-2 place-items-center ${className}`}>
+      <span className="absolute size-1.5 rotate-45 animate-ping bg-sys-green/50" />
+      <span className="size-1.5 rotate-45 bg-sys-green shadow-[0_0_5px_var(--sys-green)]" />
+    </span>
+  );
+}
+
+/** Cut corners for the floating panel (the System's chamfered frames). */
+const CHAMFER = "polygon(14px 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%, 0 14px)";
 
 /**
- * Fixed tab bar on every game screen: four main screens plus "More", which
- * opens a panel with the rest. A green dot marks a screen with something
- * waiting.
+ * Fixed tab bar on every game screen: a floating System panel with chamfered
+ * corners. Quest sits in the middle as a raised rank-stone diamond; a beam of
+ * light slides to the current side tab. "More" opens a System menu with the
+ * other screens. A pulsing green diamond marks a screen with something waiting.
  */
 export function BottomNav({ hunter }: { hunter: Hunter }) {
   const path = usePathname().replace(/\/$/, "") || "/";
@@ -53,12 +64,6 @@ export function BottomNav({ hunter }: { hunter: Hunter }) {
     { href: "/gear/", label: "Gear", icon: "gear" },
     { href: "/settings/", label: "Settings", icon: "settings" },
   ];
-  const main = [
-    { href: "/", label: "Quest", icon: "quest" },
-    { href: "/status/", label: "Stats", icon: "stats", badge: hunter.freePoints > 0 },
-    { href: "/army/", label: "Shadows", icon: "shadows", badge: bossWaiting },
-    { href: "/rankings/", label: "Rankings", icon: "rankings" },
-  ];
   const isCurrent = (href: string) => (href.replace(/\/$/, "") || "/") === path;
   const inMore = more.some((m) => isCurrent(m.href));
   useEffect(() => {
@@ -68,65 +73,165 @@ export function BottomNav({ hunter }: { hunter: Hunter }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  const tab = "relative flex min-h-14 flex-1 cursor-pointer flex-col items-center justify-center gap-1 text-[0.6rem] tracking-[0.15em] uppercase transition-colors";
-  const idle = "text-white/60 hover:text-white";
+  // Slots left to right; Quest (slot 2) is the raised diamond.
+  const sides = [
+    { slot: 0, href: "/status/", label: "Stats", icon: "stats", badge: hunter.freePoints > 0 },
+    { slot: 1, href: "/army/", label: "Shadows", icon: "shadows", badge: bossWaiting },
+    { slot: 3, href: "/rankings/", label: "Rankings", icon: "rankings", badge: false },
+  ];
+  const questActive = isCurrent("/") && !open;
+  const beamSlot = open || inMore ? 4 : (sides.find((t) => isCurrent(t.href))?.slot ?? null);
+
+  const tab = "group relative z-10 flex h-16 flex-1 cursor-pointer flex-col items-center justify-end gap-1 pb-2.5 text-[0.56rem] tracking-[0.18em] uppercase transition-colors duration-300";
+  const glyph = (on: boolean) =>
+    `size-6 transition-[transform,filter,color] duration-300 ${on ? "-translate-y-0.5 text-[var(--sys-line-peak)] drop-shadow-[0_0_6px_var(--sys-line-peak)]" : "text-white/55 group-hover:text-white"}`;
 
   return (
     <>
       {open && (
-        <button type="button" aria-label="Close menu" onClick={() => setOpen(false)} className="fixed inset-0 z-30 animate-[sys-fade_200ms_ease-out] bg-black/55" />
+        <button
+          type="button"
+          aria-label="Close menu"
+          onClick={() => setOpen(false)}
+          className="fixed inset-0 z-30 animate-[sys-fade_200ms_ease-out] bg-black/60 backdrop-blur-[2px]"
+        />
       )}
-      <nav
-        aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--win-ornament-dim)]/70 bg-[#06101f]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
-        style={{ boxShadow: "0 -8px 24px rgb(0 0 0 / 0.5), 0 -1px 10px var(--win-halo)" }}
-      >
-        {open && (
-          <ul id="more-menu" className="mx-auto grid max-w-[30rem] origin-bottom animate-[sys-open_200ms_ease-out] grid-cols-4 gap-2 border-b border-[var(--win-ornament-dim)]/50 p-4">
-            {more.map((item) => (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  aria-current={isCurrent(item.href) ? "page" : undefined}
-                  onClick={() => setOpen(false)}
-                  className={`relative flex min-h-16 flex-col items-center justify-center gap-1.5 border text-[0.6rem] tracking-[0.12em] uppercase transition-colors hover:bg-[var(--bar-selected)] ${
-                    isCurrent(item.href) ? "border-[#9fe6ff] bg-[var(--bar-selected)]" : "border-[var(--bar-rim)] bg-[var(--bar-fill)]"
-                  }`}
-                >
-                  <Glyph name={item.icon} className="size-5" />
-                  {item.label}
-                  {item.badge && <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-sys-green" aria-label="New" />}
-                </Link>
-              </li>
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+        <div className="relative mx-auto max-w-[30rem]">
+          {open && (
+            <div
+              id="more-menu"
+              className="absolute inset-x-0 bottom-[calc(100%+0.75rem)] origin-bottom animate-[sys-open_220ms_ease-out]"
+              style={{ filter: "drop-shadow(0 0 10px var(--win-halo))" }}
+            >
+              <div className="bg-[var(--sys-border)]/70 p-px" style={{ clipPath: CHAMFER }}>
+                <div className="bg-[linear-gradient(180deg,#0d2547,#050c1a)] px-4 pb-4 pt-3" style={{ clipPath: CHAMFER }}>
+                  <p className="mb-3 flex items-center justify-center gap-2 text-[0.65rem] tracking-[0.3em] text-[var(--sys-line-peak)] uppercase">
+                    <span className="h-px w-8 bg-gradient-to-r from-transparent to-[var(--sys-line-peak)]" />
+                    Menu
+                    <span className="h-px w-8 bg-gradient-to-l from-transparent to-[var(--sys-line-peak)]" />
+                  </p>
+                  <ul className="grid grid-cols-4 gap-2">
+                    {more.map((item, i) => {
+                      const current = isCurrent(item.href);
+                      return (
+                        <li key={item.href} className="animate-[sys-fade_300ms_ease-out_both]" style={{ animationDelay: `${i * 30}ms` }}>
+                          <Link
+                            href={item.href}
+                            aria-current={current ? "page" : undefined}
+                            onClick={() => setOpen(false)}
+                            className={`group relative flex min-h-16 flex-col items-center justify-center gap-1.5 border text-[0.58rem] tracking-[0.12em] uppercase transition-[background-color,border-color,box-shadow] duration-200 hover:border-[var(--sys-line-peak)] hover:shadow-[0_0_10px_var(--win-halo)] ${
+                              current ? "border-[#9fe6ff] bg-[var(--bar-selected)] shadow-[0_0_10px_var(--win-halo)]" : "border-[var(--bar-rim)] bg-white/[0.03]"
+                            }`}
+                          >
+                            <Glyph name={item.icon} className="size-5 transition-transform duration-200 group-hover:-translate-y-0.5" />
+                            {item.label}
+                            {item.badge && <Badge className="right-1.5 top-1.5" />}
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Frame: a 1px glowing rim (outer layer) around the dark panel (inner layer). */}
+          <div className="pointer-events-none absolute inset-0" style={{ filter: "drop-shadow(0 0 8px var(--win-halo)) drop-shadow(0 6px 16px rgb(0 0 0 / 0.6))" }}>
+            <div className="h-full bg-[linear-gradient(90deg,rgb(84_178_220/0.35),var(--sys-line-peak)_50%,rgb(84_178_220/0.35))] p-px" style={{ clipPath: CHAMFER }}>
+              <div
+                className="h-full"
+                style={{
+                  clipPath: CHAMFER,
+                  background:
+                    "repeating-linear-gradient(0deg, rgb(255 255 255 / 0.025) 0 1px, transparent 1px 3px), linear-gradient(180deg, #0c2244 0%, #050b18 100%)",
+                }}
+              />
+            </div>
+          </div>
+
+          {/* Beam: slides under the current side tab. */}
+          {beamSlot !== null && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-0 z-0 w-1/5 transition-transform duration-[400ms] ease-[cubic-bezier(0.2,0.8,0.2,1)]"
+              style={{ transform: `translateX(${beamSlot * 100}%)` }}
+            >
+              <span className="absolute inset-x-5 top-0 h-[2px] bg-[var(--sys-line-peak)] shadow-[0_0_10px_2px_var(--sys-line-peak)]" />
+              <span className="absolute inset-x-2 top-0 h-full bg-[radial-gradient(ellipse_at_top,rgb(94_203_250/0.28),transparent_70%)]" />
+            </span>
+          )}
+
+          <div className="relative flex">
+            {sides.slice(0, 2).map((t) => (
+              <SideTab key={t.href} {...t} current={isCurrent(t.href) && !open} tab={tab} glyph={glyph} />
             ))}
-          </ul>
-        )}
-        <div className="mx-auto flex max-w-[30rem]">
-          {main.map((item) => {
-            const current = isCurrent(item.href);
-            return (
-              <Link key={item.href} href={item.href} aria-current={current ? "page" : undefined} className={`${tab} ${current ? "text-[var(--sys-line-peak)]" : idle}`}>
-                {current && <span aria-hidden="true" className="absolute inset-x-5 top-0 h-[2px] bg-[var(--sys-line-peak)] shadow-[0_0_8px_var(--sys-line-peak)]" />}
-                <Glyph name={item.icon} />
-                {item.label}
-                {item.badge && <Dot />}
-              </Link>
-            );
-          })}
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls="more-menu"
-            onClick={() => setOpen((o) => !o)}
-            className={`${tab} ${open || inMore ? "text-[var(--sys-line-peak)]" : idle}`}
-          >
-            {inMore && <span aria-hidden="true" className="absolute inset-x-5 top-0 h-[2px] bg-[var(--sys-line-peak)] shadow-[0_0_8px_var(--sys-line-peak)]" />}
-            <Glyph name="more" />
-            More
-            {more.some((m) => m.badge) && !open && <Dot />}
-          </button>
+
+            {/* Quest: the raised rank-stone diamond in the middle. */}
+            <Link href="/" aria-current={isCurrent("/") ? "page" : undefined} aria-label="Quest" className={`${tab} group`}>
+              <span className="absolute -top-6 left-1/2 grid size-14 -translate-x-1/2 place-items-center">
+                <span
+                  aria-hidden="true"
+                  className={`absolute inset-[7px] rotate-45 border transition-[box-shadow,border-color] duration-300 ${
+                    questActive
+                      ? "animate-[nav-pulse_2.4s_ease-in-out_infinite] border-[var(--sys-line-peak)] bg-[linear-gradient(135deg,#1b4f86,#0a1d3a)]"
+                      : "border-[var(--sys-border)]/70 bg-[linear-gradient(135deg,#123461,#081428)] group-hover:border-[var(--sys-line-peak)]"
+                  }`}
+                />
+                <span aria-hidden="true" className="absolute inset-[13px] rotate-45 border border-[var(--sys-line-peak)]/30" />
+                <Glyph name="quest" className={`relative size-6 ${questActive ? "text-white drop-shadow-[0_0_6px_var(--sys-line-peak)]" : "text-white/75 group-hover:text-white"}`} />
+              </span>
+              <span className={questActive ? "text-[var(--sys-line-peak)]" : "text-white/55 group-hover:text-white"}>Quest</span>
+            </Link>
+
+            <SideTab {...sides[2]} current={isCurrent(sides[2].href) && !open} tab={tab} glyph={glyph} />
+
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls="more-menu"
+              onClick={() => setOpen((o) => !o)}
+              className={`${tab} ${open || inMore ? "text-[var(--sys-line-peak)]" : "text-white/55 hover:text-white"}`}
+            >
+              <svg viewBox="0 0 24 24" className={glyph(open || inMore)} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" aria-hidden="true">
+                {/* Three bars that fold into an X while the menu is open. */}
+                <path d={open ? "M6 6l12 12" : "M4 6h16"} className="transition-all duration-300" />
+                <path d="M4 12h16" className={`transition-opacity duration-200 ${open ? "opacity-0" : ""}`} />
+                <path d={open ? "M6 18L18 6" : "M4 18h16"} className="transition-all duration-300" />
+              </svg>
+              {open ? "Close" : "More"}
+              {more.some((m) => m.badge) && !open && <Badge className="left-1/2 top-3 translate-x-3" />}
+            </button>
+          </div>
         </div>
       </nav>
     </>
+  );
+}
+
+function SideTab({
+  href,
+  label,
+  icon,
+  badge,
+  current,
+  tab,
+  glyph,
+}: {
+  href: string;
+  label: string;
+  icon: string;
+  badge: boolean;
+  current: boolean;
+  tab: string;
+  glyph: (on: boolean) => string;
+}) {
+  return (
+    <Link href={href} aria-current={current ? "page" : undefined} className={`${tab} ${current ? "text-[var(--sys-line-peak)]" : "text-white/55 hover:text-white"}`}>
+      <Glyph name={icon} className={glyph(current)} />
+      {label}
+      {badge && <Badge className="left-1/2 top-3 translate-x-3" />}
+    </Link>
   );
 }
