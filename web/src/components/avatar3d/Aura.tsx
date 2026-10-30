@@ -4,6 +4,8 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, type RefObject } from "react";
 import * as THREE from "three";
 
+import { createFlameAura } from "./flameAura";
+
 /**
  * The hunter's aura (docs/PLAN.md → Phase 10): rising motes, a ground
  * glow and, from B rank, shadow-purple flames licking up a shell around
@@ -42,8 +44,29 @@ const NOISE = /* glsl */ `
   float fbm(vec3 p) { float v = 0.0; float a = 0.5; for (int i = 0; i < 4; i++) { v += a * noise(p); p *= 2.03; a *= 0.5; } return v; }
 `;
 
-export function Aura({ rank, boostRef }: { rank: string; boostRef: RefObject<number> }) {
-  const look = LOOKS[rank] ?? LOOKS.E;
+/**
+ * `colors` (an aura cosmetic, Phase 11: [main, core, edge]) swaps the rank's
+ * shell for a full flame around the body (flameAura.ts) and recolours the
+ * motes and ground glow.
+ */
+export function Aura({ rank, boostRef, colors }: { rank: string; boostRef: RefObject<number>; colors?: readonly [string, string, string] | null }) {
+  const [cA, cB, cG] = colors ?? [];
+  const look = useMemo<AuraLook>(() => {
+    const base = LOOKS[rank] ?? LOOKS.E;
+    if (!cA || !cB || !cG) return base;
+    return {
+      motes: Math.max(base.motes, 70),
+      moteOpacity: Math.max(base.moteOpacity, 0.75),
+      colorA: cA,
+      colorB: cB,
+      ground: Math.max(base.ground, 0.55),
+      groundColor: cG,
+      // The flame (below) replaces the rank's shell.
+      shell: 0,
+      shellA: cG,
+      shellB: cB,
+    };
+  }, [rank, cA, cB, cG]);
   const size = useThree((s) => s.size.height);
   const dpr = useThree((s) => s.viewport.dpr);
 
@@ -193,10 +216,19 @@ export function Aura({ rank, boostRef }: { rank: string; boostRef: RefObject<num
 
   useEffect(() => () => parts.dispose(), [parts]);
 
-  useFrame(({ clock }) => parts.tick(clock.elapsedTime, boostRef.current ?? 0, size * dpr * 0.9));
+  // Aura cosmetics burn as a full flame around the body.
+  const flame = useMemo(() => (cA && cB && cG ? createFlameAura([cA, cB, cG]) : null), [cA, cB, cG]);
+  useEffect(() => () => flame?.dispose(), [flame]);
+
+  useFrame(({ clock }) => {
+    const b = boostRef.current ?? 0;
+    parts.tick(clock.elapsedTime, b, size * dpr * 0.9);
+    flame?.tick(clock.elapsedTime, b);
+  });
 
   return (
     <group>
+      {flame && <primitive object={flame.group} />}
       <mesh geometry={parts.gg} material={parts.gm} renderOrder={-1} />
       {parts.shell && <mesh geometry={parts.shell.geo} material={parts.shell.mat} renderOrder={2} />}
       {look.motes > 0 && <points geometry={parts.mg} material={parts.mm} renderOrder={3} frustumCulled={false} />}

@@ -18,6 +18,7 @@ import {
   tube,
   type Ring,
 } from "./geometry";
+import type { EmotePose } from "./emotes";
 import { buildFacialHair, buildHair } from "./hair";
 import { flat, outlineMaterial, toon, type RimUniform } from "./materials";
 
@@ -39,18 +40,20 @@ export interface RigInput {
   sRank: boolean;
   hairStyle: string;
   facialHair: string;
+  /** Phase 11: an outfit cosmetic's colours over this stage's outfit. */
+  palette?: Partial<Outfit>;
 }
 
 export interface Rig {
   root: THREE.Group;
-  /** `lift` 0–1 blends in the level-up pose. */
-  update(time: number, lift: number): void;
+  /** `lift` 0–1 blends in the level-up pose; `emote` blends in an emote's pose. */
+  update(time: number, lift: number, emote?: EmotePose | null): void;
   setColors(a: Appearance): void;
   dispose(): void;
   triangles: number;
 }
 
-interface Outfit {
+export interface Outfit {
   top: string;
   pants: string;
   shoe: string;
@@ -79,6 +82,32 @@ const OUTFITS: Record<number, Outfit> = {
 };
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+/**
+ * A damped spring that chases a moving target: `omega` sets how fast
+ * (rad/s), `zeta` below 1 lets it overshoot a little and settle. Two
+ * semi-implicit steps per frame keep it stable at 30 fps.
+ */
+function spring(omega: number, zeta: number) {
+  let x = 0;
+  let v = 0;
+  let started = false;
+  return {
+    to(target: number, dt: number): number {
+      if (!started || dt === 0) {
+        if (!started) x = target;
+        started = true;
+        return x;
+      }
+      const h = dt / 2;
+      for (let i = 0; i < 2; i++) {
+        v += (omega * omega * (target - x) - 2 * zeta * omega * v) * h;
+        x += v * h;
+      }
+      return x;
+    },
+  };
+}
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 
 export function buildRig(input: RigInput): Rig {
@@ -86,7 +115,7 @@ export function buildRig(input: RigInput): Rig {
   const { heavy, lean, muscle } = input;
   const stage = Math.min(5, Math.max(1, Math.round(input.stage)));
   const A = input.base === "b" ? 0 : 1;
-  const fit = OUTFITS[stage];
+  const fit: Outfit = { ...OUTFITS[stage], ...input.palette };
 
   /* ------------------------------------------------------------ dimensions */
   const sh = (A ? 0.205 : 0.178) + muscle * 0.034 - lean * 0.03 + heavy * 0.034;
@@ -181,7 +210,7 @@ export function buildRig(input: RigInput): Rig {
     { y: 1.03, w: waistW * 0.88, df: bellyDf * 0.8, db: backD * 0.8, n: 2.3 },
     { y: 1.05, w: waistW * 0.45, df: bellyDf * 0.45, db: backD * 0.45 },
   ];
-  add(root, loft(resample(pelvis, 2), { radial: 22 }), pants);
+  const pelvisMesh = add(root, loft(resample(pelvis, 2), { radial: 22 }), pants);
 
   // Neck.
   const neckRings: Ring[] = [
@@ -194,6 +223,26 @@ export function buildRig(input: RigInput): Rig {
   /* ------------------------------------------------------------------- legs */
   const hipX = Math.max(hipW * 0.5, thighR * 0.88);
   const footX = hipX * 0.85 + 0.022;
+  // Jointed legs: hip → knee → ankle. Each pivot has an inner group offset
+  // back by its own position, so the parts below are built in body space.
+  interface Leg {
+    side: number;
+    hip: THREE.Group;
+    knee: THREE.Group;
+    foot: THREE.Group;
+  }
+  const legs: Leg[] = [];
+  const HIP_Y = 0.96;
+  const KNEE_Y = 0.5;
+  const pivot = (parent: THREE.Object3D, at: THREE.Vector3) => {
+    const joint = new THREE.Group();
+    joint.position.copy(at);
+    parent.add(joint);
+    const inner = new THREE.Group();
+    inner.position.copy(at).negate();
+    joint.add(inner);
+    return { joint, inner };
+  };
   for (const side of [-1, 1]) {
     const cx = (y: number) => side * lerp(footX, hipX, clamp01((y - 0.06) / 0.9));
     const legKeys: [number, number, number, number, number][] = [
@@ -209,13 +258,21 @@ export function buildRig(input: RigInput): Rig {
       [0.99, thighR * 0.55, thighR * 0.55, thighR * 0.55, 0],
     ];
     const leg: Ring[] = legKeys.map(([y, w, df, db, cz]) => ({ y, w, df, db, cz, cx: cx(y) }));
-    add(root, loft(resample(leg, 2), { radial: 18 }), pants);
+    const hip = pivot(root, new THREE.Vector3(cx(HIP_Y), HIP_Y, 0));
+    const knee = pivot(hip.inner, new THREE.Vector3(cx(KNEE_Y), KNEE_Y, 0.006));
+    // Thigh and shin overlap round the knee so a bend shows no gap.
+    add(hip.inner, loft(resample(slice(leg, 0.47, 0.99, 8), 1), { radial: 18 }), pants);
+    add(knee.inner, loft(resample(slice(leg, 0.05, 0.55, 8), 1), { radial: 18 }), pants);
+    const thighPart = hip.inner;
+    const shinPart = knee.inner;
 
-    // Footwear: lofted heel-to-toe, then turned to point forward.
+    // Footwear: lofted heel-to-toe, then turned to point forward. The ankle pivots in the shin.
+    const ankle = pivot(shinPart, new THREE.Vector3(cx(0.05), 0.06, 0.012));
     const foot = new THREE.Group();
     foot.position.set(cx(0.05), 0, 0.012);
     foot.rotation.y = side * 0.06;
-    root.add(foot);
+    ankle.inner.add(foot);
+    legs.push({ side, hip: hip.joint, knee: knee.joint, foot: ankle.joint });
     const fw = 1 + heavy * 0.1;
     const shoeKeys: [number, number, number, number][] = [
       [-0.07, 0.028, 0.02, 0.02],
@@ -235,24 +292,25 @@ export function buildRig(input: RigInput): Rig {
       return ringPoint(r, side * Math.PI * 0.5, off);
     };
     if (stage === 1 || stage === 2) {
-      const ys = [0.1, 0.3, 0.5, 0.7, 0.9, 0.97];
-      line(root, ys.map((y) => outer(y, 0.002)), stage === 1 ? 0.006 : 0.0035, trim);
-      band(root, leg, 0.05, 0.1, 0.005, dark);
+      const w = stage === 1 ? 0.006 : 0.0035;
+      line(shinPart, [0.1, 0.3, 0.52].map((y) => outer(y, 0.002)), w, trim);
+      line(thighPart, [0.5, 0.7, 0.9, 0.97].map((y) => outer(y, 0.002)), w, trim);
+      band(shinPart, leg, 0.05, 0.1, 0.005, dark);
     }
     if (stage === 3) {
-      band(root, leg, 0.05, 0.23, 0.01, shoe);
+      band(shinPart, leg, 0.05, 0.23, 0.01, shoe);
       // Knee pads, hugging the knee.
-      add(root, loft(slice(leg, 0.43, 0.52, 4), { arc: [-0.9, 0.9], radial: 10, offset: 0.012, capStart: false, capEnd: false }), dark);
+      add(shinPart, loft(slice(leg, 0.43, 0.52, 4), { arc: [-0.9, 0.9], radial: 10, offset: 0.012, capStart: false, capEnd: false }), dark);
     }
-    if (stage === 4) band(root, leg, 0.05, 0.46, 0.01, shoe);
+    if (stage === 4) band(shinPart, leg, 0.05, 0.46, 0.01, shoe);
     if (stage === 5) {
-      band(root, leg, 0.05, 0.43, 0.012, plate);
-      line(root, ringLine(leg, 0.43, 0.014), 0.004, trim, true);
+      band(shinPart, leg, 0.05, 0.43, 0.012, plate);
+      line(shinPart, ringLine(leg, 0.43, 0.014), 0.004, trim, true);
       const kp = new THREE.SphereGeometry(1, 12, 8);
       kp.scale(calfR * 1.05, calfR * 0.9, calfR * 0.8);
       const k = ringPoint(ringAtY(leg, 0.48), 0, 0);
       kp.translate(k.x, k.y, k.z - 0.006);
-      add(root, kp, plate);
+      add(shinPart, kp, plate);
     }
   }
 
@@ -261,6 +319,7 @@ export function buildRig(input: RigInput): Rig {
     side: number;
     shoulder: THREE.Group;
     elbow: THREE.Group;
+    hand: THREE.Group;
   }
   const arms: Arm[] = [];
   const handScale = (1 + heavy * 0.12 + muscle * 0.05) * (A ? 1 : 0.94);
@@ -357,7 +416,7 @@ export function buildRig(input: RigInput): Rig {
         if (k === 0) line(shoulder, rimPts, 0.0045, input.sRank ? gold : trim, true);
       }
     }
-    arms.push({ side, shoulder, elbow });
+    arms.push({ side, shoulder, elbow, hand });
   }
 
   /* ----------------------------------------------------------------- outfit */
@@ -527,30 +586,106 @@ export function buildRig(input: RigInput): Rig {
   if (face.beard) add(head, face.beard, beardMat);
   if (face.stubble) add(head, face.stubble, stubbleMat, false);
 
+  /* ------------------------------------------------------------------ waist */
+  // The upper body hangs from a waist pivot, so bows, leans and sways bend
+  // at the waist while the legs and feet stay planted.
+  const WAIST_Y = 1.0;
+  const waist = new THREE.Group();
+  waist.position.set(0, WAIST_Y, 0);
+  const upper = new THREE.Group();
+  upper.position.set(0, -WAIST_Y, 0);
+  waist.add(upper);
+  const stays = new Set<THREE.Object3D>([pelvisMesh, ...legs.map((l) => l.hip)]);
+  for (const child of [...root.children]) if (!stays.has(child)) upper.add(child);
+  root.add(waist);
+
   /* -------------------------------------------------------------- animation */
   const headTilt = hunch * 0.14;
   const rest = new Map(arms.map((a) => [a, a.shoulder.position.clone()]));
+  // Springs per joint: stiffer at the shoulder, looser and bouncier down the
+  // arm, so the forearm and hand trail and settle (overlapping action).
+  const armSprings = () => ({
+    z: spring(12, 0.62),
+    x: spring(12, 0.62),
+    y: spring(11, 0.7),
+    elbow: spring(9.5, 0.52),
+    elbowZ: spring(9, 0.45),
+    handX: spring(8, 0.42),
+    handZ: spring(8, 0.4),
+  });
+  const springs = {
+    arms: new Map(arms.map((a) => [a, armSprings()])),
+    headX: spring(8, 0.6),
+    headY: spring(7, 0.65),
+    headZ: spring(7, 0.6),
+    shrug: spring(11, 0.5),
+    sway: spring(6, 0.6),
+    lean: spring(6.5, 0.7),
+    twist: spring(6, 0.65),
+    rootY: spring(10, 0.45),
+    legs: new Map(legs.map((l) => [l, { bend: spring(9, 0.55), step: spring(8, 0.6) }])),
+  };
+  const THIGH = HIP_Y - KNEE_Y;
+  const SHIN = KNEE_Y;
+  let lastTime = 0;
   const tmp = new THREE.Color();
 
   return {
     root,
     triangles,
-    update(time, lift) {
+    update(time, lift, emote) {
+      const dt = Math.min(1 / 15, Math.max(0, time - lastTime));
+      lastTime = time;
       const b = Math.sin(time * 1.6);
+      const w = emote?.w ?? 0;
+      const mix = (idle: number, target: number | undefined) => (target === undefined ? idle : idle + (target - idle) * w);
+      // Every joint chases its target through a spring (see `spring`), so moves have weight.
+      const S = springs;
       chest.scale.set(1 + 0.01 * b, 1, 1 + 0.018 * b);
-      const up = 0.003 * b;
+      const up = 0.003 * b + S.shrug.to(w * (emote?.shrug ?? 0), dt);
       head.position.y = headY + up + lift * 0.004;
-      head.rotation.x = headTilt + 0.012 * Math.sin(time * 0.7) - lift * 0.32;
-      head.rotation.y = 0.04 * Math.sin(time * 0.37);
+      head.rotation.x = S.headX.to(mix(headTilt + 0.012 * Math.sin(time * 0.7) - lift * 0.32, emote?.headX), dt);
+      head.rotation.y = S.headY.to(mix(0.04 * Math.sin(time * 0.37), emote?.headY), dt);
+      head.rotation.z = S.headZ.to(mix(0, emote?.headZ), dt);
       for (const a of arms) {
         const p = rest.get(a)!;
+        const j = S.arms.get(a)!;
+        // An emote's arm angle is relative to the rest pose's hang, so it suits every build.
+        const pose = a.side < 0 ? emote?.R : emote?.L;
         a.shoulder.position.set(p.x, p.y + up, p.z);
-        a.shoulder.rotation.z = a.side * (armRest + 0.012 * b + lift * (2.4 - armRest));
-        a.shoulder.rotation.x = 0.04 * hunch - lift * 0.12 + 0.015 * Math.sin(time * 0.9 + a.side);
-        a.elbow.rotation.x = -0.16 - 0.03 * b - lift * 0.22;
+        a.shoulder.rotation.z = a.side * j.z.to(mix(armRest + 0.012 * b + lift * (2.4 - armRest), pose && armRest + pose.z - 0.12), dt);
+        a.shoulder.rotation.x = j.x.to(mix(0.04 * hunch - lift * 0.12 + 0.015 * Math.sin(time * 0.9 + a.side), pose?.x), dt);
+        a.shoulder.rotation.y = a.side * -j.y.to(mix(0, pose?.y), dt);
+        a.elbow.rotation.x = j.elbow.to(mix(-0.16 - 0.03 * b - lift * 0.22, pose?.elbow), dt);
+        a.elbow.rotation.z = a.side * j.elbowZ.to(mix(0, pose?.elbowZ), dt);
+        a.hand.rotation.x = j.handX.to(mix(0, pose?.handX), dt);
+        a.hand.rotation.z = a.side * j.handZ.to(mix(0, pose?.handZ), dt);
       }
-      root.rotation.z = 0.01 * Math.sin(time * 0.55);
-      root.position.y = lift * 0.025;
+      // The upper body bends at the waist; the legs stay planted.
+      waist.rotation.z = 0.012 * Math.sin(time * 0.55) + S.sway.to(w * (emote?.sway ?? 0), dt);
+      waist.rotation.x = S.lean.to(w * (emote?.lean ?? 0), dt);
+      waist.rotation.y = S.twist.to(w * (emote?.twist ?? 0), dt);
+
+      // Legs: a slow idle weight shift from one leg to the other, plus the
+      // emote's knee bends and steps. Feet stay flat; the body drops by just
+      // enough to keep the straighter leg's foot on the floor.
+      const shift = 0.045 * Math.sin(time * 0.42);
+      let drop = Infinity;
+      for (const l of legs) {
+        const j = S.legs.get(l)!;
+        const right = l.side < 0;
+        const idleBend = 0.03 + (right ? shift : -shift) + lift * 0.05;
+        const bend = j.bend.to(mix(idleBend, (emote?.knees ?? 0) + ((right ? emote?.kneeR : emote?.kneeL) ?? 0) + 0.03), dt);
+        const step = j.step.to(w * ((right ? emote?.stepR : emote?.stepL) ?? 0), dt);
+        const thigh = -Math.max(0, bend) - step;
+        const knee = 2 * Math.max(0, bend);
+        l.hip.rotation.x = thigh;
+        l.knee.rotation.x = knee;
+        l.foot.rotation.x = -(thigh + knee);
+        const extent = THIGH * Math.cos(thigh) + SHIN * Math.cos(thigh + knee);
+        drop = Math.min(drop, THIGH + SHIN - extent);
+      }
+      root.position.y = lift * 0.025 + S.rootY.to(w * (emote?.rootY ?? 0), dt) - drop;
     },
     setColors(a) {
       skin.color.set(a.skinTone);

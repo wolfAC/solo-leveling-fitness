@@ -36,6 +36,8 @@ import {
 import { closeWeek, getMyRank as myRank, refreshLeaderboard, setCountry as chooseCountry } from "./hunters/ranking.js";
 import { resetHunter, runDailyReset } from "./hunters/reset.js";
 import { allocateStats as allocate } from "./hunters/stats.js";
+import { buyCosmetic as buy, equipCosmetic as equip } from "./hunters/cosmetics.js";
+import { exportMyData as exportData, setDisplayName as rename, setLowImpact as lowImpact } from "./hunters/settings.js";
 import { submitTrial as attemptTrial } from "./hunters/trial.js";
 import { craftElixir as craft, openBox as open, useElixir as drink } from "./hunters/vault.js";
 import { adminDb } from "./lib/admin.js";
@@ -166,6 +168,18 @@ export const setPartyGoal = signedInCall("setPartyGoal", withNow(goal));
 export const submitPartyRun = signedInCall("submitPartyRun", withNow(partyRun));
 
 export const allocateStats = signedInCall("allocateStats", async (uid, request) => allocate(adminDb(), uid, request.data));
+
+// --- Cosmetics store (docs/PLAN.md → Phase 11) ---
+export const buyCosmetic = signedInCall("buyCosmetic", async (uid, request) => buy(adminDb(), uid, request.data));
+export const equipCosmetic = signedInCall("equipCosmetic", withNow(equip));
+
+// --- Settings (docs/PLAN.md → Phase 12) ---
+export const setDisplayName = signedInCall("setDisplayName", withNow(rename));
+export const setLowImpact = signedInCall("setLowImpact", async (uid, request) => lowImpact(adminDb(), uid, request.data));
+export const exportMyData = signedInCall("exportMyData", async (uid) => {
+  const db = adminDb();
+  return exportData(db, uid, await serverNow(db));
+});
 
 export const enterPenaltyZone = signedInCall("enterPenaltyZone", async (uid) => {
   const db = adminDb();

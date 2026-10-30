@@ -5,13 +5,15 @@ import { useMutation } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 
 import { HunterGate } from "@/components/hunter/HunterGate";
+import { StreakWindow } from "@/components/hunter/Streak";
 import { Gauge, StatTile } from "@/components/system/parts";
 import { SystemWindow } from "@/components/system/SystemWindow";
 import { allocateStats } from "@/lib/api";
+import { useQuest } from "@/lib/hunter";
 import { BMI_LABEL, CARDIO_PHASE_NAMES, vitals, type Hunter, type StatName } from "@/lib/game";
 
 export default function StatusPage() {
-  return <HunterGate need="hunter">{({ hunter }) => <Status hunter={hunter!} />}</HunterGate>;
+  return <HunterGate need="hunter">{({ user, hunter }) => <Status uid={user.uid} hunter={hunter!} />}</HunterGate>;
 }
 
 /** The five abilities in radar order (clockwise from the top), with their short codes and icons. */
@@ -32,7 +34,8 @@ const MP_COLOR = "#4f8dff";
  * with "+" buttons while there are points to spend, and the program window
  * summarises training.
  */
-function Status({ hunter }: { hunter: Hunter }) {
+function Status({ uid, hunter }: { uid: string; hunter: Hunter }) {
+  const today = useQuest(uid, hunter.currentQuestDate).data?.status;
   const [error, setError] = useState<string | null>(null);
   const spend = useMutation({
     mutationFn: (stat: StatName) => allocateStats({ stat, points: 1 }),
@@ -120,6 +123,8 @@ function Status({ hunter }: { hunter: Hunter }) {
           </p>
         )}
       </SystemWindow>
+
+      <StreakWindow hunter={hunter} uid={uid} todayStatus={today} />
 
       <SystemWindow title="Program" icon="none">
         <dl className="grid grid-cols-2 gap-2 text-center">

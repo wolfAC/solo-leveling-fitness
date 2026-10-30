@@ -3,6 +3,7 @@
 import { httpsCallable } from "firebase/functions";
 
 import type { Appearance, Build } from "@/lib/avatar";
+import type { Equipped, Slot, Tier } from "@/lib/cosmetics";
 import { firebase } from "@/lib/firebase";
 import type {
   Activity,
@@ -171,6 +172,11 @@ export interface BodyCheckResult {
 export const logBodyCheck = call<{ heightCm: number; weightKg: number }, BodyCheckResult>("logBodyCheck");
 export const updateAppearance = call<Appearance, Appearance>("updateAppearance");
 export const setShowBuild = call<{ show: boolean }, { show: boolean }>("setShowBuild");
+export const setDisplayName = call<{ name: string }, { name: string; nextChangeAt: number }>("setDisplayName");
+export const setLowImpact = call<{ on: boolean; cleared?: boolean }, { lowImpact: boolean }>("setLowImpact");
+export const exportMyData = call<Record<string, never>, Record<string, unknown>>("exportMyData");
+export const buyCosmetic = call<{ id: string }, { id: string; gold: number }>("buyCosmetic");
+export const equipCosmetic = call<{ slot: Slot; id: string | null }, Equipped>("equipCosmetic");
 
 export const openBox = call<{ type: BoxType }, Loot>("openBox");
 export const craftElixir = call<Record<string, never>, { elixirs: number }>("craftElixir");
@@ -200,6 +206,10 @@ export interface BoardEntry {
   /** Phase 10: the avatar's look; the build only when the hunter opted in. */
   appearance?: Appearance;
   build?: Build | null;
+  /** Phase 11: the title's tier; absent on older entries. */
+  titleTier?: Tier | null;
+  /** Phase 11: worn outfit, aura and signature emote; absent on older entries. */
+  look?: { outfit: string | null; aura: string | null; emote: string | null };
   /** Places moved since last week: positive is up, null is new. */
   change: number | null;
 }

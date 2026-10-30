@@ -8,7 +8,8 @@ import { buildFromBmi, heightScale, type Appearance } from "@/lib/avatar";
 import type { Rank } from "@/lib/game";
 
 import { Aura } from "./Aura";
-import { buildRig } from "./rig";
+import { emotePose } from "./emotes";
+import { buildRig, type Outfit } from "./rig";
 
 export type AvatarPose = "idle" | "levelup";
 
@@ -20,6 +21,12 @@ export interface AvatarModelProps {
   muscle: number;
   rank: string;
   pose?: AvatarPose;
+  /** Phase 11: an outfit cosmetic (style 0 follows the rank). */
+  outfit?: { style: number; palette?: Partial<Outfit> } | null;
+  /** Phase 11: an aura cosmetic's colours. */
+  auraColors?: readonly [string, string, string] | null;
+  /** Plays an emote; a new `at` replays it. */
+  emote?: { id: string; at: number } | null;
 }
 
 const RANKS = ["E", "D", "C", "B", "A", "S"];
@@ -42,16 +49,19 @@ function liftCurve(t: number) {
  * one component so a VRM model can replace it later with the same props.
  * Feet sit at y = 0; 175 cm is 1.75 units.
  */
-export function AvatarModel({ appearance, heightCm, bmi, muscle, rank, pose = "idle" }: AvatarModelProps) {
+export function AvatarModel({ appearance, heightCm, bmi, muscle, rank, pose = "idle", outfit, auraColors, emote }: AvatarModelProps) {
   const r = RANKS.includes(rank) ? (rank as Rank) : "E";
   const { lean, heavy } = buildFromBmi(bmi);
   const m = round2(muscle);
-  const stage = avatarStage(r);
+  const stage = outfit?.style ? outfit.style : avatarStage(r);
+  const palette = outfit?.palette;
+  const paletteKey = palette ? JSON.stringify(palette) : "";
   const { base, hairStyle, facialHair } = appearance;
 
   const rig = useMemo(
-    () => buildRig({ base, lean, heavy, muscle: m, stage, sRank: r === "S", hairStyle, facialHair }),
-    [base, lean, heavy, m, stage, r, hairStyle, facialHair],
+    () => buildRig({ base, lean, heavy, muscle: m, stage, sRank: r === "S", hairStyle, facialHair, palette }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- palette is compared by value
+    [base, lean, heavy, m, stage, r, hairStyle, facialHair, paletteKey],
   );
   useEffect(() => () => rig.dispose(), [rig]);
   useEffect(() => rig.setColors(appearance), [rig, appearance]);
@@ -64,19 +74,29 @@ export function AvatarModel({ appearance, heightCm, bmi, muscle, rank, pose = "i
     if (pose !== "levelup") liftStart.current = null;
   }, [pose]);
 
+  // Emote clock: starts on the first frame after a new request.
+  const emoteRef = useRef<{ id: string; at: number; start: number | null } | null>(null);
+  useEffect(() => {
+    emoteRef.current = emote ? { id: emote.id, at: emote.at, start: null } : null;
+  }, [emote?.id, emote?.at]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
     if (wantLift.current && liftStart.current === null) liftStart.current = t;
     const lift = liftStart.current === null ? 0 : liftCurve(t - liftStart.current);
-    boostRef.current = lift;
-    rig.update(t, lift);
+    const e = emoteRef.current;
+    if (e && e.start === null) e.start = t;
+    const ep = e ? emotePose(e.id, t - (e.start ?? t)) : null;
+    if (e && !ep) emoteRef.current = null;
+    boostRef.current = Math.max(lift, (ep?.w ?? 0) * (ep?.boost ?? 0));
+    rig.update(t, lift, ep);
   });
 
   const s = heightScale(heightCm);
   return (
     <group scale={s}>
       <primitive object={rig.root} />
-      <Aura rank={r} boostRef={boostRef} />
+      <Aura rank={r} boostRef={boostRef} colors={auraColors} />
     </group>
   );
 }

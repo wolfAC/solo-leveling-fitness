@@ -1,0 +1,790 @@
+{
+  "$comment": "Phase 11 cosmetics: outfits, auras, emotes and titles. Each item has a tier and one unlock. unlock.type: default (everyone), level, rank, store (gold, optional minLevel), hidden (a hidden quest cleared; `quest` is a one-way key of the quest id, so the catalog never names hidden quests), boss (a boss defeated), box (a Blessed Box drop), weekly (a weekly ranking title). Outfit style is the rig's outfit cut (1 tracksuit, 2 training gear, 3 tactical jacket, 4 long coat, 5 armour); palette overrides its colours. Gold only: nothing here is sold for real money.",
+  "tiers": {
+    "common": {
+      "label": "Common",
+      "color": "#c9d4e2"
+    },
+    "uncommon": {
+      "label": "Uncommon",
+      "color": "#5ecb8a"
+    },
+    "rare": {
+      "label": "Rare",
+      "color": "#3cbdf4"
+    },
+    "epic": {
+      "label": "Epic",
+      "color": "#b77cf0"
+    },
+    "legendary": {
+      "label": "Legendary",
+      "color": "#f3c95a"
+    },
+    "mythic": {
+      "label": "Mythic",
+      "color": "#ff5d6c"
+    }
+  },
+  "outfits": [
+    {
+      "id": "rank-attire",
+      "name": "Rank attire",
+      "tier": "common",
+      "about": "Changes as your rank rises.",
+      "unlock": {
+        "type": "default"
+      },
+      "style": 0
+    },
+    {
+      "id": "worn-tracksuit",
+      "name": "Worn tracksuit",
+      "tier": "common",
+      "about": "Where every hunter starts.",
+      "unlock": {
+        "type": "default"
+      },
+      "style": 1
+    },
+    {
+      "id": "street-casual",
+      "name": "Street casual",
+      "tier": "common",
+      "about": "Hoodie colours for the walk home.",
+      "unlock": {
+        "type": "store",
+        "gold": 300
+      },
+      "style": 1,
+      "palette": {
+        "top": "#2b2f3a",
+        "pants": "#3a3f4d",
+        "trim": "#f2f4f8",
+        "dark": "#1d2028",
+        "shoe": "#f2f4f8",
+        "sole": "#c33b3b"
+      }
+    },
+    {
+      "id": "training-gear",
+      "name": "Training gear",
+      "tier": "common",
+      "about": "Tee and joggers with System-blue accents.",
+      "unlock": {
+        "type": "level",
+        "level": 6
+      },
+      "style": 2
+    },
+    {
+      "id": "crimson-runner",
+      "name": "Crimson runner",
+      "tier": "uncommon",
+      "about": "Red accents for the night runs.",
+      "unlock": {
+        "type": "store",
+        "gold": 650,
+        "minLevel": 8
+      },
+      "style": 2,
+      "palette": {
+        "top": "#1d1214",
+        "pants": "#26191c",
+        "sole": "#ff5d6c",
+        "trim": "#ff5d6c",
+        "dark": "#130a0c"
+      }
+    },
+    {
+      "id": "tactical-jacket",
+      "name": "Tactical jacket",
+      "tier": "uncommon",
+      "about": "Standard issue for gate raids.",
+      "unlock": {
+        "type": "rank",
+        "rank": "C"
+      },
+      "style": 3
+    },
+    {
+      "id": "desert-ops",
+      "name": "Desert ops",
+      "tier": "rare",
+      "about": "Sand-toned gear with brass trim.",
+      "unlock": {
+        "type": "store",
+        "gold": 1500,
+        "minLevel": 15
+      },
+      "style": 3,
+      "palette": {
+        "top": "#6b5a3e",
+        "pants": "#4f4430",
+        "shoe": "#2b241a",
+        "sole": "#3a3022",
+        "trim": "#e9bb35",
+        "dark": "#2e2618",
+        "glove": "#3a3022",
+        "plate": "#5a4a30"
+      }
+    },
+    {
+      "id": "black-coat",
+      "name": "The long black coat",
+      "tier": "rare",
+      "about": "The coat. Shadow-purple lining.",
+      "unlock": {
+        "type": "store",
+        "gold": 2500,
+        "minLevel": 20
+      },
+      "style": 4
+    },
+    {
+      "id": "association-white",
+      "name": "Association whites",
+      "tier": "epic",
+      "about": "Worn by the Hunter Association's own.",
+      "unlock": {
+        "type": "hidden",
+        "quest": "9a8819cc"
+      },
+      "style": 4,
+      "palette": {
+        "top": "#e8ecf2",
+        "pants": "#d5dbe5",
+        "shoe": "#1b1e26",
+        "sole": "#2a2e38",
+        "trim": "#3cbdf4",
+        "dark": "#9aa4b5",
+        "plate": "#c4ccd8",
+        "lining": "#1f5f9a",
+        "glove": "#e8ecf2"
+      }
+    },
+    {
+      "id": "gold-trim",
+      "name": "Gilded coat",
+      "tier": "epic",
+      "about": "Gold thread that only a Blessed Box holds.",
+      "unlock": {
+        "type": "box"
+      },
+      "style": 4,
+      "palette": {
+        "trim": "#e9bb35",
+        "lining": "#5a3f0a"
+      }
+    },
+    {
+      "id": "crimson-knight",
+      "name": "Blood-red knight",
+      "tier": "epic",
+      "about": "Taken from the Blood-Red Commander.",
+      "unlock": {
+        "type": "boss",
+        "boss": "igris"
+      },
+      "style": 5,
+      "palette": {
+        "top": "#3a0f14",
+        "pants": "#2a0a0e",
+        "shoe": "#1d0a0c",
+        "sole": "#120607",
+        "trim": "#ff5d6c",
+        "dark": "#160608",
+        "plate": "#5a1a20",
+        "lining": "#3a0a10",
+        "glove": "#2a0c10",
+        "cape": "#4a0c14"
+      }
+    },
+    {
+      "id": "shadow-cloak",
+      "name": "Shadow cloak",
+      "tier": "epic",
+      "about": "A cape of living shadow, from a Blessed Box.",
+      "unlock": {
+        "type": "box"
+      },
+      "style": 5,
+      "palette": {
+        "cape": "#05040a",
+        "trim": "#8f5cff",
+        "lining": "#1a0f30"
+      }
+    },
+    {
+      "id": "monarch-armour",
+      "name": "Monarch armour",
+      "tier": "legendary",
+      "about": "Dark plates fit for a monarch.",
+      "unlock": {
+        "type": "level",
+        "level": 50
+      },
+      "style": 5
+    },
+    {
+      "id": "ant-king",
+      "name": "Ant King's carapace",
+      "tier": "legendary",
+      "about": "Chitin plates from the Ant King.",
+      "unlock": {
+        "type": "boss",
+        "boss": "beru"
+      },
+      "style": 5,
+      "palette": {
+        "top": "#1a1a12",
+        "pants": "#141410",
+        "shoe": "#0d0d09",
+        "sole": "#080806",
+        "trim": "#c6ff4a",
+        "dark": "#0b0b07",
+        "plate": "#2c3018",
+        "lining": "#26300c",
+        "glove": "#1e2212",
+        "cape": "#10120a"
+      }
+    },
+    {
+      "id": "frost-monarch",
+      "name": "Frost monarch",
+      "tier": "mythic",
+      "about": "Ice-white armour for the ruler of shadows.",
+      "unlock": {
+        "type": "hidden",
+        "quest": "2ff543fe"
+      },
+      "style": 5,
+      "palette": {
+        "top": "#cfe6f5",
+        "pants": "#a9c6dc",
+        "shoe": "#5e7d96",
+        "sole": "#2e4458",
+        "trim": "#7fe8ff",
+        "dark": "#4a6a84",
+        "plate": "#e6f4ff",
+        "lining": "#1c5f8a",
+        "glove": "#b9d6ea",
+        "cape": "#dff1ff"
+      }
+    }
+  ],
+  "auras": [
+    {
+      "id": "rank-aura",
+      "name": "Rank aura",
+      "tier": "common",
+      "about": "Grows with your rank.",
+      "unlock": {
+        "type": "default"
+      }
+    },
+    {
+      "id": "verdant-aura",
+      "name": "Verdant aura",
+      "tier": "uncommon",
+      "about": "The green of a fresh streak.",
+      "unlock": {
+        "type": "store",
+        "gold": 600,
+        "minLevel": 8
+      },
+      "colors": [
+        "#5ecb8a",
+        "#c6ffde",
+        "#2f9a5e"
+      ]
+    },
+    {
+      "id": "silver-aura",
+      "name": "Silver flame",
+      "tier": "uncommon",
+      "about": "A pure white blaze.",
+      "unlock": {
+        "type": "store",
+        "gold": 800,
+        "minLevel": 12
+      },
+      "colors": [
+        "#e9f0fb",
+        "#ffffff",
+        "#8fa6c8"
+      ]
+    },
+    {
+      "id": "blossom-aura",
+      "name": "Blossom flame",
+      "tier": "rare",
+      "about": "Peach-pink fire, warm at the edges.",
+      "unlock": {
+        "type": "store",
+        "gold": 1600,
+        "minLevel": 18
+      },
+      "colors": [
+        "#ffc6bd",
+        "#fff7f3",
+        "#ff8da0"
+      ]
+    },
+    {
+      "id": "frost-aura",
+      "name": "Frost aura",
+      "tier": "rare",
+      "about": "A cold glow from a Blessed Box.",
+      "unlock": {
+        "type": "box"
+      },
+      "colors": [
+        "#9fe6ff",
+        "#ffffff",
+        "#5ecbfa"
+      ]
+    },
+    {
+      "id": "crimson-aura",
+      "name": "Crimson aura",
+      "tier": "rare",
+      "about": "A red haze from a Blessed Box.",
+      "unlock": {
+        "type": "box"
+      },
+      "colors": [
+        "#ff5d6c",
+        "#ffc2c8",
+        "#b3263a"
+      ]
+    },
+    {
+      "id": "ember-aura",
+      "name": "Ember aura",
+      "tier": "rare",
+      "about": "Sparks off a hard night run.",
+      "unlock": {
+        "type": "hidden",
+        "quest": "ad1ea7f2"
+      },
+      "colors": [
+        "#ff9a3c",
+        "#ffe0a0",
+        "#d0541c"
+      ]
+    },
+    {
+      "id": "golden-aura",
+      "name": "Golden aura",
+      "tier": "epic",
+      "about": "Earned by never breaking.",
+      "unlock": {
+        "type": "hidden",
+        "quest": "aa23589b"
+      },
+      "colors": [
+        "#f3c95a",
+        "#fff1c2",
+        "#c48a12"
+      ]
+    },
+    {
+      "id": "void-aura",
+      "name": "Void aura",
+      "tier": "legendary",
+      "about": "From the upper floors of the Demon Castle.",
+      "unlock": {
+        "type": "hidden",
+        "quest": "3adfd61a"
+      },
+      "colors": [
+        "#3a1a7a",
+        "#b98cff",
+        "#14082e"
+      ]
+    },
+    {
+      "id": "monarch-aura",
+      "name": "Monarch's flame",
+      "tier": "mythic",
+      "about": "Only the Shadow Monarch burns like this.",
+      "unlock": {
+        "type": "level",
+        "level": 80
+      },
+      "colors": [
+        "#6a2fc0",
+        "#ecc6ff",
+        "#2a0a5a"
+      ]
+    }
+  ],
+  "emotes": [
+    {
+      "id": "wave",
+      "name": "Wave",
+      "tier": "common",
+      "about": "Hello, hunter.",
+      "unlock": {
+        "type": "default"
+      }
+    },
+    {
+      "id": "nod",
+      "name": "Nod",
+      "tier": "common",
+      "about": "Understood.",
+      "unlock": {
+        "type": "default"
+      }
+    },
+    {
+      "id": "stretch",
+      "name": "Stretch",
+      "tier": "common",
+      "about": "Warm up first.",
+      "unlock": {
+        "type": "default"
+      }
+    },
+    {
+      "id": "salute",
+      "name": "Salute",
+      "tier": "common",
+      "about": "Reporting for duty.",
+      "unlock": {
+        "type": "level",
+        "level": 3
+      }
+    },
+    {
+      "id": "shrug",
+      "name": "Shrug",
+      "tier": "common",
+      "about": "Penalty Zone? Never heard of it.",
+      "unlock": {
+        "type": "store",
+        "gold": 150
+      }
+    },
+    {
+      "id": "fist-pump",
+      "name": "Fist pump",
+      "tier": "uncommon",
+      "about": "Quest cleared!",
+      "unlock": {
+        "type": "level",
+        "level": 5
+      }
+    },
+    {
+      "id": "bow",
+      "name": "Bow",
+      "tier": "uncommon",
+      "about": "A hunter's courtesy.",
+      "unlock": {
+        "type": "store",
+        "gold": 300
+      }
+    },
+    {
+      "id": "flex",
+      "name": "Flex",
+      "tier": "uncommon",
+      "about": "Show the gains.",
+      "unlock": {
+        "type": "store",
+        "gold": 450,
+        "minLevel": 10
+      }
+    },
+    {
+      "id": "clap",
+      "name": "Clap",
+      "tier": "rare",
+      "about": "For a party run well done.",
+      "unlock": {
+        "type": "hidden",
+        "quest": "ed309554"
+      }
+    },
+    {
+      "id": "victory",
+      "name": "Victory",
+      "tier": "epic",
+      "about": "Both arms up, like a boss just fell.",
+      "unlock": {
+        "type": "store",
+        "gold": 1800,
+        "minLevel": 25
+      }
+    },
+    {
+      "id": "arise",
+      "name": "Arise",
+      "tier": "legendary",
+      "about": "Raise a shadow from the fallen.",
+      "unlock": {
+        "type": "boss",
+        "boss": "any"
+      }
+    },
+    {
+      "id": "monarch-command",
+      "name": "Monarch's command",
+      "tier": "mythic",
+      "about": "One hand out. The army obeys.",
+      "unlock": {
+        "type": "rank",
+        "rank": "S"
+      }
+    }
+  ],
+  "titles": [
+    {
+      "id": "awakened",
+      "name": "Awakened",
+      "tier": "common",
+      "unlock": {
+        "type": "default"
+      }
+    },
+    {
+      "id": "wanderer",
+      "name": "Wanderer",
+      "tier": "common",
+      "unlock": {
+        "type": "store",
+        "gold": 200
+      }
+    },
+    {
+      "id": "novice-hunter",
+      "name": "Novice Hunter",
+      "tier": "common",
+      "unlock": {
+        "type": "level",
+        "level": 10
+      }
+    },
+    {
+      "id": "gate-breaker",
+      "name": "Gate Breaker",
+      "tier": "uncommon",
+      "unlock": {
+        "type": "rank",
+        "rank": "C"
+      }
+    },
+    {
+      "id": "the-disciplined",
+      "name": "The Disciplined",
+      "tier": "uncommon",
+      "unlock": {
+        "type": "store",
+        "gold": 1000,
+        "minLevel": 10
+      }
+    },
+    {
+      "id": "seasoned-hunter",
+      "name": "Seasoned Hunter",
+      "tier": "uncommon",
+      "unlock": {
+        "type": "level",
+        "level": 25
+      }
+    },
+    {
+      "id": "elite-hunter",
+      "name": "Elite Hunter",
+      "tier": "rare",
+      "unlock": {
+        "type": "level",
+        "level": 50
+      }
+    },
+    {
+      "id": "raid-leader",
+      "name": "Raid Leader",
+      "tier": "epic",
+      "unlock": {
+        "type": "rank",
+        "rank": "A"
+      }
+    },
+    {
+      "id": "knight-slayer",
+      "name": "Knight Slayer",
+      "tier": "epic",
+      "unlock": {
+        "type": "boss",
+        "boss": "igris"
+      }
+    },
+    {
+      "id": "ant-tamer",
+      "name": "Ant Tamer",
+      "tier": "legendary",
+      "unlock": {
+        "type": "boss",
+        "boss": "beru"
+      }
+    },
+    {
+      "id": "s-rank-hunter",
+      "name": "S-rank Hunter",
+      "tier": "legendary",
+      "unlock": {
+        "type": "rank",
+        "rank": "S"
+      }
+    },
+    {
+      "id": "national-level",
+      "name": "National Level Hunter",
+      "tier": "mythic",
+      "unlock": {
+        "type": "weekly",
+        "title": "National Level Hunter"
+      }
+    },
+    {
+      "id": "hq-ddc6718c",
+      "tier": "rare",
+      "unlock": {
+        "type": "hidden",
+        "quest": "ddc6718c"
+      }
+    },
+    {
+      "id": "hq-ad1ea7f2",
+      "tier": "rare",
+      "unlock": {
+        "type": "hidden",
+        "quest": "ad1ea7f2"
+      }
+    },
+    {
+      "id": "hq-18fcffc1",
+      "tier": "uncommon",
+      "unlock": {
+        "type": "hidden",
+        "quest": "18fcffc1"
+      }
+    },
+    {
+      "id": "hq-fb84eb92",
+      "tier": "epic",
+      "unlock": {
+        "type": "hidden",
+        "quest": "fb84eb92"
+      }
+    },
+    {
+      "id": "hq-5f63b7c4",
+      "tier": "epic",
+      "unlock": {
+        "type": "hidden",
+        "quest": "5f63b7c4"
+      }
+    },
+    {
+      "id": "hq-e02fbb63",
+      "tier": "epic",
+      "unlock": {
+        "type": "hidden",
+        "quest": "e02fbb63"
+      }
+    },
+    {
+      "id": "hq-9a8819cc",
+      "tier": "legendary",
+      "unlock": {
+        "type": "hidden",
+        "quest": "9a8819cc"
+      }
+    },
+    {
+      "id": "hq-025bd9d8",
+      "tier": "epic",
+      "unlock": {
+        "type": "hidden",
+        "quest": "025bd9d8"
+      }
+    },
+    {
+      "id": "hq-42a2c3a6",
+      "tier": "uncommon",
+      "unlock": {
+        "type": "hidden",
+        "quest": "42a2c3a6"
+      }
+    },
+    {
+      "id": "hq-aa23589b",
+      "tier": "legendary",
+      "unlock": {
+        "type": "hidden",
+        "quest": "aa23589b"
+      }
+    },
+    {
+      "id": "hq-63e33265",
+      "tier": "uncommon",
+      "unlock": {
+        "type": "hidden",
+        "quest": "63e33265"
+      }
+    },
+    {
+      "id": "hq-c50fd878",
+      "tier": "uncommon",
+      "unlock": {
+        "type": "hidden",
+        "quest": "c50fd878"
+      }
+    },
+    {
+      "id": "hq-96b32899",
+      "tier": "rare",
+      "unlock": {
+        "type": "hidden",
+        "quest": "96b32899"
+      }
+    },
+    {
+      "id": "hq-2ff543fe",
+      "tier": "mythic",
+      "unlock": {
+        "type": "hidden",
+        "quest": "2ff543fe"
+      }
+    },
+    {
+      "id": "hq-3adfd61a",
+      "tier": "legendary",
+      "unlock": {
+        "type": "hidden",
+        "quest": "3adfd61a"
+      }
+    },
+    {
+      "id": "hq-ed309554",
+      "tier": "rare",
+      "unlock": {
+        "type": "hidden",
+        "quest": "ed309554"
+      }
+    },
+    {
+      "id": "hq-141378b9",
+      "tier": "rare",
+      "unlock": {
+        "type": "hidden",
+        "quest": "141378b9"
+      }
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 "use client";
 
 import { isNative, on, request, send } from "@/lib/native/bridge";
+import { getPrefs } from "@/lib/prefs";
 
 // What the shell adds on top of the browser (docs/PLAN.md → §2). Each call
 // falls back to plain browser behaviour, or does nothing, outside the shell.
@@ -18,6 +19,7 @@ const VIBRATE: Record<HapticPattern, number | number[]> = {
 
 /** The iOS WebView ignores navigator.vibrate, so the shell plays these natively. */
 export function haptic(pattern: HapticPattern): void {
+  if (!getPrefs().haptics) return;
   if (isNative()) send("HAPTIC", { pattern });
   else navigator.vibrate?.(VIBRATE[pattern]);
 }

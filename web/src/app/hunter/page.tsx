@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { AVATAR_STAGE_NAMES, avatarStage } from "@/components/hunter/Avatar";
+import { EmoteIcon } from "@/components/hunter/ExerciseIcon";
 import { MyAvatar } from "@/components/hunter/HunterAvatar";
 import { HunterGate } from "@/components/hunter/HunterGate";
 import { WeightHistory } from "@/components/hunter/WeightHistory";
@@ -12,6 +13,7 @@ import { Gauge, ScreenHeader } from "@/components/system/parts";
 import { Hl, Rule, SystemButton, SystemWindow } from "@/components/system/SystemWindow";
 import { logBodyCheck, setCountry, type BodyCheckResult } from "@/lib/api";
 import { BUILD_LABEL, buildFromBmi } from "@/lib/avatar";
+import { cosmeticsOf, owns, TIERS } from "@/lib/cosmetics";
 import { BMI_LABEL, bodyCheckDue, CARDIO_PHASE_NAMES, countryName, TRIALS, type Hunter } from "@/lib/game";
 import { useWeighIns } from "@/lib/hunter";
 import { useNow } from "@/lib/useNow";
@@ -30,6 +32,7 @@ function Program({ uid, hunter }: { uid: string; hunter: Hunter }) {
   const phase = hunter.program.phase;
   const trial = TRIALS[phase];
   const days = Math.min(10, hunter.trainedDaysInPhase);
+  const [emote, setEmote] = useState<{ id: string; at: number } | null>(null);
 
   return (
     <main className="flex flex-1 flex-col gap-6 px-4 py-6">
@@ -44,12 +47,14 @@ function Program({ uid, hunter }: { uid: string; hunter: Hunter }) {
       />
 
       <SystemWindow title="Hunter" icon="none">
-        <MyAvatar hunter={hunter} showGrid className="mx-auto h-72 w-full" />
+        <MyAvatar hunter={hunter} showGrid emote={emote} className="mx-auto h-72 w-full" />
         <p className="mt-2 text-[0.85em]">
           [{AVATAR_STAGE_NAMES[stage]}] · Rank <Hl tone="green">{hunter.rank}</Hl> · Lv {hunter.level}
         </p>
-        <div className="mt-4 flex justify-center">
-          <SystemButton onClick={() => router.push("/appearance/")}>Edit appearance</SystemButton>
+        <EmoteBar hunter={hunter} onPlay={(id) => setEmote((prev) => ({ id, at: (prev?.at ?? 0) + 1 }))} />
+        <div className="mt-4 grid grid-cols-2 gap-2 [&_button]:w-full">
+          <SystemButton onClick={() => router.push("/appearance/")}>Appearance</SystemButton>
+          <SystemButton onClick={() => router.push("/store/")}>Store</SystemButton>
         </div>
       </SystemWindow>
 
@@ -108,6 +113,30 @@ function Program({ uid, hunter }: { uid: string; hunter: Hunter }) {
  * the BMI, the plan and the avatar's height and build. It can be done any
  * time; it is asked for every 30 days.
  */
+/** The emotes this hunter owns, as a scrolling row of chips; tapping one plays it. */
+function EmoteBar({ hunter, onPlay }: { hunter: Hunter; onPlay: (id: string) => void }) {
+  const emotes = cosmeticsOf("emote").filter((c) => owns(hunter, c));
+  return (
+    <div className="-mx-[7%] mt-3">
+      <p className="mb-1.5 text-left text-[0.6rem] tracking-[0.2em] opacity-70">Emotes · tap to play</p>
+      <div className="flex gap-1.5 overflow-x-auto pb-1">
+        {emotes.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            onClick={() => onPlay(c.id)}
+            className="flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 border py-1 pr-3 pl-1.5 text-[0.65rem] tracking-wider uppercase transition-colors hover:bg-white/5"
+            style={{ borderColor: `color-mix(in srgb, ${TIERS[c.tier].color} 55%, transparent)`, color: TIERS[c.tier].color }}
+          >
+            <EmoteIcon emote={c.id} className="size-7" />
+            {c.name}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function BodyCheckWindow({ uid, hunter }: { uid: string; hunter: Hunter }) {
   const queryClient = useQueryClient();
   const history = useWeighIns(uid);

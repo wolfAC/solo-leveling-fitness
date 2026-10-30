@@ -58,6 +58,22 @@ export function useWeighIns(uid: string | null) {
   });
 }
 
+/** The last few weeks of daily quests, newest first, for the streak calendar. Refetched when today's status changes. */
+export function useQuestHistory(uid: string | null, days: number, todayStatus: string | undefined) {
+  return useQuery<Pick<Quest, "date" | "status">[]>({
+    queryKey: ["questHistory", uid, days, todayStatus],
+    enabled: uid !== null,
+    queryFn: async () => {
+      const q = query(collection(firebase().db, `hunters/${uid}/dailyQuests`), orderBy("date", "desc"), limit(days));
+      return (await getDocs(q)).docs.map((d) => {
+        const data = d.data() as Quest;
+        return { date: data.date, status: data.status };
+      });
+    },
+    staleTime: 5 * 60_000,
+  });
+}
+
 /** A live Firestore query mirrored into the query cache, like useLiveDoc. */
 function useLiveList<T>(key: readonly unknown[], build: (() => ReturnType<typeof query>) | null) {
   const queryClient = useQueryClient();

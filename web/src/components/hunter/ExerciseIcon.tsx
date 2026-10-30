@@ -369,6 +369,31 @@ const JUMP_UP: Pose = with_(shiftY(JUMP_DOWN, -1.6), { fa: [12.4, 19.6], fb: [11
 const DUMBBELL: Prop = { kind: "weight", r: 1.2 };
 const PLATE: Prop = { kind: "weight", r: 1.9 };
 
+/*
+ * Emote poses (Phase 11), front view: the figure faces you, so its right
+ * arm (eb/wb) is on the left of the icon.
+ */
+const WAVE_A: Pose = with_(FRONT, { h: [11.7, 3.6], eb: [8.8, 4.8], wb: [6.8, 1.8] });
+const WAVE_B: Pose = with_(FRONT, { h: [11.8, 3.6], eb: [8.8, 4.8], wb: [9.8, 1.2] });
+const NOD: Pose = with_(FRONT, { h: [12, 4.8] });
+const STRETCH: Pose = with_(shiftY(FRONT, -0.4), { fa: [14, 21], fb: [10, 21], ea: [13.2, 3.4], wa: [13.4, 0.4], eb: [10.8, 3.4], wb: [10.6, 0.4] });
+const STRETCH_LEAN: Pose = with_(STRETCH, { h: [12.8, 3.3], ea: [14.2, 3.4], wa: [15, 0.6], eb: [11.8, 3.2], wb: [12.4, 0.4] });
+const SALUTE: Pose = with_(FRONT, { eb: [8.4, 6.6], wb: [10.6, 3.4] });
+const SHRUG: Pose = with_(FRONT, { h: [12.7, 3.2], n: [12, 5.8], ea: [14.4, 9.4], wa: [17, 8.2], eb: [9.6, 9.4], wb: [7, 8.2] });
+const PUMP_LOW: Pose = with_(FRONT, { eb: [9.8, 8.4], wb: [9.4, 5.8] });
+const PUMP_HIGH: Pose = with_(shiftY(FRONT, -0.6), { fa: [14, 21], fb: [10, 21], ka: [13.4, 16.6], kb: [10.6, 16.6], eb: [9.4, 5.4], wb: [9.2, 1.8] });
+const BOW: Pose = with_(STAND, { h: [16.2, 8.6], n: [14.6, 7.8], ea: [15.2, 11.2], wa: [15, 14.2], eb: [14.8, 11.2], wb: [14.6, 14.2] });
+const FLEX_A: Pose = with_(FRONT, { ea: [16, 6.8], wa: [16.2, 3.4], eb: [8, 6.8], wb: [7.8, 3.4] });
+const FLEX_B: Pose = with_(FRONT, { ea: [16.4, 6.4], wa: [15.4, 3.2], eb: [7.6, 6.4], wb: [8.6, 3.2] });
+const CLAP_OPEN: Pose = with_(FRONT, { ea: [14, 9.4], wa: [16, 8.4], eb: [10, 9.4], wb: [8, 8.4] });
+const CLAP_SHUT: Pose = with_(FRONT, { ea: [13.8, 9.4], wa: [12.4, 8.6], eb: [10.2, 9.4], wb: [11.6, 8.6] });
+const VICTORY: Pose = with_(FRONT, { h: [12, 3.4], ea: [14.4, 4], wa: [16.6, 1.2], eb: [9.6, 4], wb: [7.4, 1.2] });
+const VICTORY_JUMP: Pose = with_(shiftY(VICTORY, -1.6), { fa: [14.4, 19.8], fb: [9.6, 19.8] });
+const ARISE_MID: Pose = with_(FRONT, { eb: [9.6, 8.2], wb: [8.4, 5.4] });
+const ARISE_UP: Pose = with_(FRONT, { h: [12, 3.3], eb: [10.4, 3.6], wb: [9.8, 0.4] });
+const COMMAND: Pose = with_(FRONT, { h: [11.6, 3.7], eb: [8.8, 6.6], wb: [5.2, 6.4] });
+const COMMAND_B: Pose = with_(COMMAND, { wb: [4.8, 6.0] });
+
 const MOTIONS: Record<string, Motion> = {
   walk: { frames: [WALK_A, WALK_B, mirror(WALK_A), mirror(WALK_B)], dur: 1.1, floor: true },
   run: { frames: [RUN_A, RUN_B, mirror(RUN_A), mirror(RUN_B)], dur: 0.62, floor: true },
@@ -444,6 +469,20 @@ const MOTIONS: Record<string, Motion> = {
   "bent-over-row": { frames: [ROW_DOWN, ROW_UP], dur: 1.5, floor: true, props: [PLATE] },
   "weighted-push-ups": { frames: [PUSH_UP, PUSH_DOWN], dur: 1.6, floor: true },
   "weighted-pull-ups": { frames: [HANG_DOWN, HANG_UP], dur: 1.8, props: [{ kind: "static", d: PULL_BAR }] },
+
+  // Emotes: each icon acts out its emote (Phase 11). Loops start on the key pose so a glance reads it.
+  "emote-wave": { frames: [WAVE_A, WAVE_B], dur: 0.9, floor: true },
+  "emote-nod": { frames: [NOD, FRONT, NOD, FRONT, FRONT], dur: 2, floor: true },
+  "emote-stretch": { frames: [STRETCH, STRETCH_LEAN, STRETCH, FRONT], dur: 3, floor: true },
+  "emote-salute": { frames: [SALUTE, SALUTE, SALUTE, FRONT], dur: 2.6, floor: true },
+  "emote-shrug": { frames: [SHRUG, SHRUG, FRONT], dur: 1.8, floor: true },
+  "emote-fist-pump": { frames: [PUMP_LOW, PUMP_HIGH], dur: 0.7, floor: true },
+  "emote-bow": { frames: [BOW, BOW, STAND, STAND], dur: 2.6, floor: true },
+  "emote-flex": { frames: [FLEX_A, FLEX_B], dur: 0.9, floor: true },
+  "emote-clap": { frames: [CLAP_OPEN, CLAP_SHUT], dur: 0.45, floor: true },
+  "emote-victory": { frames: [VICTORY, VICTORY_JUMP], dur: 0.8, floor: true },
+  "emote-arise": { frames: [ARISE_UP, ARISE_UP, ARISE_UP, FRONT, ARISE_MID], dur: 3, floor: true },
+  "emote-monarch-command": { frames: [COMMAND, COMMAND_B, COMMAND, COMMAND_B, FRONT], dur: 3.2, floor: true },
 };
 
 /** Which motion a quest task shows. */
@@ -539,4 +578,9 @@ export function ExerciseIcon({ motion, className = "size-6" }: { motion: string;
   );
 }
 
-export const EXERCISE_MOTIONS = Object.keys(MOTIONS);
+export const EXERCISE_MOTIONS = Object.keys(MOTIONS).filter((m) => !m.startsWith("emote-"));
+
+/** An emote's icon, acting out the emote. */
+export function EmoteIcon({ emote, className = "size-6" }: { emote: string; className?: string }) {
+  return <ExerciseIcon motion={MOTIONS[`emote-${emote}`] ? `emote-${emote}` : "emote-wave"} className={className} />;
+}

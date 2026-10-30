@@ -10,6 +10,7 @@ import { ScreenHeader, StatTile } from "@/components/system/parts";
 import { Hl, SystemButton, SystemWindow } from "@/components/system/SystemWindow";
 import { devRefreshBoards, getMyRank, type BoardEntry } from "@/lib/api";
 import { usingEmulators } from "@/lib/auth";
+import { cosmeticById, COSMETICS, TIERS, type Tier } from "@/lib/cosmetics";
 import { countryName, type Hunter } from "@/lib/game";
 import { useBoard } from "@/lib/hunter";
 
@@ -331,6 +332,9 @@ function Row({
   );
 }
 
+/** Public title tiers by name; hidden-quest titles aren't named in the catalog, so they read as legendary. */
+const TITLE_TIER = new Map<string, Tier>(COSMETICS.filter((c) => c.slot === "title" && c.name).map((c) => [c.name!, c.tier]));
+
 const STAT_LABEL: Record<string, string> = {
   strength: "STR",
   agility: "AGI",
@@ -341,6 +345,10 @@ const STAT_LABEL: Record<string, string> = {
 
 /** A hunter's public profile (§7): only what the public ranking copy holds. */
 function Profile({ entry, onClose }: { entry: BoardEntry; onClose: () => void }) {
+  // Their signature emote plays when the profile opens; tap the avatar's button to replay.
+  const signature = entry.look?.emote ?? null;
+  const [emote, setEmote] = useState<{ id: string; at: number } | null>(signature ? { id: signature, at: 1 } : null);
+  const titleColor = entry.title ? TIERS[entry.titleTier ?? TITLE_TIER.get(entry.title) ?? "legendary"].color : undefined;
   return (
     <div
       className="fixed inset-0 z-50 flex animate-[sys-fade_200ms_ease-out] items-center justify-center bg-black/90 px-4 backdrop-blur-sm"
@@ -351,12 +359,27 @@ function Profile({ entry, onClose }: { entry: BoardEntry; onClose: () => void })
     >
       <div className="w-full max-w-[30rem]" onClick={(e) => e.stopPropagation()}>
         <SystemWindow title="Hunter" icon="none">
-          <PublicAvatar entry={entry} interactive className="mx-auto h-52 w-full" />
+          <div className="relative">
+            <PublicAvatar entry={entry} interactive emote={emote} className="mx-auto h-52 w-full" />
+            {signature && (
+              <button
+                type="button"
+                onClick={() => setEmote((p) => ({ id: signature, at: (p?.at ?? 0) + 1 }))}
+                className="absolute right-0 bottom-0 min-h-9 cursor-pointer border border-[var(--bar-rim)] bg-black/40 px-2 text-[0.6rem] tracking-wider uppercase hover:border-[var(--sys-line-peak)]"
+              >
+                ▶ {cosmeticById(signature)?.name ?? "Emote"}
+              </button>
+            )}
+          </div>
           <div className="mt-2 flex items-center justify-center gap-2">
             <RankGem rank={entry.rank} size="size-9" />
             <p className="text-lg font-semibold tracking-wide uppercase">{entry.displayName}</p>
           </div>
-          {entry.title && <p className="text-[0.75em] tracking-wider text-sys-gold uppercase">[{entry.title}]</p>}
+          {entry.title && (
+            <p className="text-[0.75em] tracking-wider uppercase" style={{ color: titleColor, textShadow: `0 0 8px ${titleColor}` }}>
+              [{entry.title}]
+            </p>
+          )}
           {entry.country && <p className="mt-0.5 text-[0.7em] tracking-wider uppercase opacity-70">{countryName(entry.country)}</p>}
           <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
             <StatTile label="Level" value={entry.level} />

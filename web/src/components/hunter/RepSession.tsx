@@ -7,8 +7,8 @@ import { isNative } from "@/lib/native/bridge";
 import { haptic } from "@/lib/native/capabilities";
 import { onProximityRep, startProximityCount, stopProximityCount } from "@/lib/native/proximity";
 import { formatDuration } from "@/lib/geo/route";
-import { createCounter, type Exercise } from "@/lib/pose/counters";
-import { poseLandmarker } from "@/lib/pose/landmarker";
+import type { Exercise } from "@/lib/pose/counters";
+import { startRepDetector, type RepDetector } from "@/lib/pose/detector";
 import { useNow } from "@/lib/useNow";
 
 export type RepMode = "camera" | "proximity";
@@ -51,9 +51,9 @@ export function RepSession({
   useEffect(() => {
     if (mode !== "camera") return;
     let stream: MediaStream | null = null;
+    let detector: RepDetector | null = null;
     let frame = 0;
     let stopped = false;
-    const counter = createCounter(exercise);
 
     (async () => {
       try {
@@ -62,29 +62,23 @@ export function RepSession({
         if (!video || stopped) return;
         video.srcObject = stream;
         await video.play();
-        const landmarker = await poseLandmarker();
-        if (stopped) return;
+        // Pose detection runs in a worker where the browser allows it.
+        detector = await startRepDetector(exercise, (u) => {
+          if (stopped) return;
+          if (u.rep) {
+            haptic("light");
+            setReps(u.reps);
+            setCue(null);
+          } else if (u.form) {
+            setCue(u.form);
+          }
+        });
+        if (stopped) return detector.close();
         setStatus("ready");
 
-        const start = performance.now();
-        let lastVideoTime = -1;
         const tick = () => {
           if (stopped) return;
-          if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
-            lastVideoTime = video.currentTime;
-            const now = performance.now();
-            const pose = landmarker.detectForVideo(video, now).landmarks[0];
-            if (pose) {
-              const u = counter.update(pose, Math.round(now - start));
-              if (u.rep) {
-                haptic("light");
-                setReps([...counter.reps]);
-                setCue(null);
-              } else if (u.form) {
-                setCue(u.form);
-              }
-            }
-          }
+          detector?.frame(video, performance.now());
           frame = requestAnimationFrame(tick);
         };
         frame = requestAnimationFrame(tick);
@@ -102,6 +96,7 @@ export function RepSession({
     return () => {
       stopped = true;
       cancelAnimationFrame(frame);
+      detector?.close();
       stream?.getTracks().forEach((t) => t.stop());
     };
   }, [exercise, mode]);

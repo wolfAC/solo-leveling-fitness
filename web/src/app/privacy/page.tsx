@@ -44,8 +44,9 @@ export default function PrivacyPage() {
             <strong>Game progress:</strong> level, stats, rewards, shadows, quests and timers.
           </li>
           <li>
-            <strong>Avatar:</strong> the look you choose (frame, hairstyle, facial hair, hair and eye colour, skin tone).
-            Its height and build are drawn from your own height and BMI on your device.
+            <strong>Avatar:</strong> the look you choose (frame, hairstyle, facial hair, hair and eye colour, skin tone),
+            the outfits, auras, emotes and titles you earn, buy with in-game gold or wear. Its height and build are drawn
+            from your own height and BMI on your device.
           </li>
           <li>
             <strong>Nearby hunters</strong> (off by default, 18+ only): when you turn it on, your location is turned
@@ -69,7 +70,7 @@ export default function PrivacyPage() {
       <LegalSection title="What other hunters can see">
         <p>
           Leaderboards show your hunter name, title, rank, level, power, shadow count and country, and your avatar&apos;s
-          look on a standard body. Your height and weight are never shown to anyone, and your build (lean, fit or heavier)
+          look on a standard body, with the outfit, aura and signature emote you chose. Your height and weight are never shown to anyone, and your build (lean, fit or heavier)
           is shown only if you turn on &quot;Show my build to others&quot; in Settings. Nearby hunters see
           your hunter name, rank, level, title, training phase and a distance band such as &quot;&lt; 5 km&quot;, never
           where you are. Party members see each other&apos;s names and party progress.
@@ -120,7 +121,8 @@ export default function PrivacyPage() {
 
       <LegalSection title="Your rights">
         <p>
-          You can ask for a copy of your data, correct it, or delete it. Write to <Contact />. Depending on where you
+          You can download a copy of your data yourself in <strong>More → Settings → Download my data</strong>, change
+          your hunter name and other details in Settings, or delete your account. For anything else, write to <Contact />. Depending on where you
           live (for example under the GDPR or India&apos;s DPDP Act), you may also complain to your data protection
           authority.
         </p>

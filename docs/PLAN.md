@@ -74,6 +74,8 @@ The app is built one phase at a time. **Each phase ends with something that runs
 | 8 | Nearby hunters and parties | **Built** (2026-10-29); the two-phone party run waits on the phase 3 deploy |
 | 9 | Launch | **Built** (2026-10-29); store submissions and the prod deploy wait on the user's accounts (docs/LAUNCH.md) |
 | 10 | 3D avatar and monthly body check | **Built** (2026-10-30); a VRoid/VRM model and the low-end Android check are still to do |
+| 11 | Emotes, outfits, store and titles | **Built** (2026-10-30) |
+| 12 | Settings | **Built** (2026-10-30) |
 
 ### Phase 0: Foundation (done)
 - **Built:**
@@ -426,6 +428,42 @@ The app is built one phase at a time. **Each phase ends with something that runs
     - optionally, replace the procedural figure with a VRoid/VRM model or commissioned art (same `Avatar3D` interface).
 
     **Known weak spots:** the hands are mitten shapes; long hair and ponytails look a little stringy close up; Monarch knee guards are plain spheres.
+
+### Phase 11: Emotes, outfits, store and titles
+**Goal:** give the gold and achievements something to show for themselves. The 3D hunter can do emotes and wear outfits and auras; titles get tiers; a store sells some of it for gold, and the rest is earned.
+
+- **One catalog** (`functions/src/catalog/cosmetics.json`, synced to the web app): 15 outfits, 8 auras, 12 emotes and 29 titles.
+  - **Tiers:** Common, Uncommon, Rare, Epic, Legendary, Mythic, each with its own colour, used on the cards, the title text and the rankings profile.
+  - **One unlock per item:** free; a level; a rank; the store (gold, sometimes with a minimum level); a hidden quest; a boss defeated; a Blessed Box drop (the four existing box cosmetics); or a weekly ranking title.
+  - **Hidden quests stay secret:** the public catalog refers to them by a one-way key (FNV-1a of the quest id), never by id or name. A hidden title reads "???" until cleared. A test checks no quest id appears in the catalog.
+  - **Gold only.** Nothing is sold for real money, matching the no-in-app-purchases launch plan (docs/LAUNCH.md).
+- **Ownership is worked out, not stored,** from the hunter's level, rank, hidden quests, bosses and titles (`program/cosmetics.ts`, mirrored in `web/src/lib/cosmetics.ts`). Only store purchases and box drops are stored, in `cosmetics`.
+- **Callables:**
+  - `buyCosmetic {id}`: in a transaction, checks the item is sold, not owned, the level is met and there is enough gold, then takes the gold.
+  - `equipCosmetic {slot, id}`: outfit, aura, signature emote or title (by name); only owned items. It rewrites the public ranking.
+- **Public:** the rankings copy gains `look` {outfit, aura, emote} and `titleTier`. The title shown is the one chosen, if still held, else the latest earned. The rankings profile plays the hunter's signature emote.
+- **3D:**
+  - **Outfits** reuse the rig's five outfit cuts with their own colours; "Rank attire" keeps following the rank.
+  - **Auras** recolour the rank aura and lift it to at least C-rank strength.
+  - **Emotes** (`avatar3d/emotes.ts`) are pose curves (arms, head, shoulders, body bounce and lean, aura flare) blended over the idle animation, so they suit every build. The avatar turns to face the viewer while one plays.
+- **Screens:**
+  - **Store** (`/store`, in the More menu and on the Program screen): a pinned 3D preview that tries on whatever is tapped (emotes play, even locked ones); tabs for outfits, auras, emotes and titles; tier-coloured cards saying owned, equipped, the price, or how to earn it; and a bar to buy, equip or set the signature emote.
+  - **Program:** a row of owned emotes under the avatar.
+  - **Home header:** the chosen title.
+- **Tests:** 7 unit tests (catalog integrity, box drops match `loot.ts`, every unlock type, buying rules, titles, the quest key) and 2 emulator tests (buying and equipping, including the public ranking).
+- **Not done:** a "new items unlocked" badge or notice on level-up, and per-item 3D outfit pieces beyond recolouring the five cuts.
+
+### Phase 12: Settings
+**Goal:** let the hunter control their profile, training, reminders and data from one place.
+
+- **Profile:** rename the hunter (`setDisplayName`: 2–24 letters, numbers, spaces, `.`, `_`, `-`; once every 7 days; updates the public ranking and the party roster), plus links to Appearance and the Store.
+- **Training:** low-impact mode on or off (`setLowImpact`), as §4 promised. Turning it on is one tap. Turning it off needs the hunter to confirm none of the safety-check conditions apply, or that a doctor cleared them; the server refuses it otherwise. It applies from the next daily quest. Links to home equipment and the country board.
+- **Reminders:** each local notification can be turned off (daily quest warning, Penalty Zone ending, Emergency quests, monthly status check), and the quest warning can ring 1, 3 or 6 hours before the reset.
+- **Sound and feel:** vibration on or off (every `haptic()` call checks it), and the Penalty Zone sound.
+- **3D avatar:** High or Battery saver quality (1× pixel density and 20 fps), and the slow turntable spin on or off.
+- **Privacy and data:** show my build, Nearby, and **Download my data** (`exportMyData`): the hunter document with every subcollection and the public ranking copy, as a JSON file. Phones get the share sheet; desktops a download. This covers the privacy policy's "copy of your data" right.
+- **Device preferences** (reminders, vibration, avatar) are kept on the phone in `localStorage` (`web/src/lib/prefs.ts`), since they're about the device.
+- **Tests:** 3 emulator tests (rename rules, cooldown and ranking update; low-impact on and off; the export).
 
 ## Steps
 

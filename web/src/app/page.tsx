@@ -14,6 +14,7 @@ import { QuestLogger } from "@/components/hunter/QuestLogger";
 import { RankUpTrial, TrialResultNotice } from "@/components/hunter/RankUpTrial";
 import { hiddenNotices, OverachievementNotice } from "@/components/hunter/RewardNotices";
 import { StatusCheck } from "@/components/hunter/StatusCheck";
+import { StreakCard } from "@/components/hunter/Streak";
 import { Stopwatch } from "@/components/system/ornaments";
 import { Hl, SystemWindow } from "@/components/system/SystemWindow";
 import { DailyQuestWindow, ItemAcquiredWindow, LevelUpWindow } from "@/components/system/windows";
@@ -140,6 +141,8 @@ function Dashboard({ uid, hunter }: { uid: string; hunter: Hunter }) {
         bossId={availableBosses(hunter)[0]?.id ?? null}
         bodyCheck={bodyCheckDue(hunter, now)}
       />
+
+      <StreakCard hunter={hunter} uid={uid} todayStatus={quest.data?.status} />
 
       {quest.data?.status === "rest" ? (
         <SystemWindow title="Notice">

@@ -6,6 +6,7 @@ import exerciseCatalog from "@/data/exercises.json";
 import questsCatalog from "@/data/quests.json";
 import shadowCatalog from "@/data/shadows.json";
 import type { Appearance } from "@/lib/avatar";
+import type { Equipped } from "@/lib/cosmetics";
 
 export type Rank = "E" | "D" | "C" | "B" | "A" | "S";
 export type StatName = "strength" | "agility" | "sense" | "vitality" | "intelligence";
@@ -55,6 +56,10 @@ export interface Hunter {
   items?: { castleKeys: number; elixirParts: number; elixirs: number };
   boxes?: { random: number; blessed: number };
   cosmetics?: string[];
+  /** Phase 11: worn outfit, aura, signature emote and title. */
+  equipped?: Equipped;
+  /** Phase 12: last rename (once a week). */
+  nameChangedAt?: number;
   titles?: string[];
   shields?: { streak: number; penalty: number };
   hiddenCleared?: Record<string, { title: string; at: number }>;

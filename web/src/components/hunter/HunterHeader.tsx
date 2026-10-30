@@ -1,6 +1,7 @@
 "use client";
 
 import { StatTile } from "@/components/system/parts";
+import { shownTitle } from "@/lib/cosmetics";
 import type { Hunter } from "@/lib/game";
 import { useNow } from "@/lib/useNow";
 
@@ -19,7 +20,7 @@ export function HunterHeader({ hunter }: { hunter: Hunter }) {
   const now = useNow(30_000);
   const pct = Math.min(100, (hunter.xp / hunter.nextLevelXp) * 100);
   const lit = Math.round((pct / 100) * XP_SEGMENTS);
-  const title = hunter.titles?.[hunter.titles.length - 1];
+  const title = shownTitle(hunter);
 
   return (
     <header className="relative mx-auto w-full max-w-[30rem] pt-[max(1.25rem,env(safe-area-inset-top))] uppercase">
@@ -79,8 +80,9 @@ export function HunterHeader({ hunter }: { hunter: Hunter }) {
       </div>
 
       <dl className="mt-4 grid grid-cols-3 gap-2 text-center">
-        <StatTile label="Streak" value={`${hunter.streak}d`} tone={hunter.streak > 0 ? "text-sys-gold" : undefined} />
-        <StatTile label="Gold" value={(hunter.wallet?.gold ?? 0).toLocaleString()} />
+        {/* The streak has its own card below (Streak.tsx). */}
+        <StatTile label="Gold" value={(hunter.wallet?.gold ?? 0).toLocaleString()} tone="text-sys-gold" />
+        <StatTile label="Essence" value={(hunter.wallet?.essence ?? 0).toLocaleString()} tone="text-sys-purple" />
         <StatTile label="Reset in" value={resetIn(hunter.nextResetAt - now)} />
       </dl>
     </header>

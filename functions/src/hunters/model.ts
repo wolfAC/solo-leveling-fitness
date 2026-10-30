@@ -1,5 +1,6 @@
 import type { Appearance } from "../program/avatar.js";
 import type { BmiBand } from "../program/bmi.js";
+import type { Equipped } from "../program/cosmetics.js";
 import type { Rank } from "../program/leveling.js";
 import type { SafetyStop } from "../program/feedbackRules.js";
 import type { PenaltyTask } from "../program/penalty.js";
@@ -98,6 +99,10 @@ export interface HunterDoc {
   /** Unopened boxes. */
   boxes?: Record<BoxType, number>;
   cosmetics?: string[];
+  /** Phase 11: worn outfit, aura, signature emote and title (null or absent = default). */
+  equipped?: Equipped;
+  /** Phase 12: last rename (once a week). */
+  nameChangedAt?: number;
   titles?: string[];
   /** Elixir protections waiting to be used up by the daily reset. */
   shields?: { streak: number; penalty: number };

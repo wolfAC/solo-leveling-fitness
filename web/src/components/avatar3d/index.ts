@@ -22,3 +22,7 @@ const LazyAvatarCanvas = dynamic(() => import("./AvatarCanvas"), {
 export function Avatar3D(props: AvatarCanvasProps) {
   return createElement(PlaceholderContext.Provider, { value: props }, createElement(LazyAvatarCanvas, props));
 }
+
+/** Draws outfit thumbnails with the real rig; loads the 3D chunk on first use. */
+export const loadOutfitThumbnail = () => import("./thumbnails").then((m) => m.outfitThumbnail);
+export type { ThumbInput } from "./thumbnails";

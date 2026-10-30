@@ -20,6 +20,7 @@ const ICONS: Record<string, string> = {
   nearby: "M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11zM12 8v4M10 10h4",
   party: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM17 11a2.5 2.5 0 1 0 0-5M3 20c0-3 3-5 6-5s6 2 6 5M17 14c2 0 4 2 4 5",
   gear: "M6 17l3-11h6l3 11zM5 20h14M10 10h4",
+  store: "M4 9h16l-1.5 11h-13zM8 9V7a4 4 0 0 1 8 0v2M9.5 13.5l2.5 2.5 2.5-2.5",
   settings: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1",
 };
 
@@ -56,6 +57,7 @@ export function BottomNav({ hunter }: { hunter: Hunter }) {
   const bossWaiting = availableBosses(hunter).length > 0;
   const more = [
     { href: "/hunter/", label: "Hunter", icon: "hunter" },
+    { href: "/store/", label: "Store", icon: "store" },
     { href: "/inventory/", label: "Inventory", icon: "inventory", badge: (hunter.boxes?.random ?? 0) + (hunter.boxes?.blessed ?? 0) > 0 },
     { href: "/quests/", label: "Quests", icon: "quests" },
     { href: "/castle/", label: "Castle", icon: "castle" },

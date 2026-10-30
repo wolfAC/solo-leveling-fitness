@@ -5,6 +5,7 @@ import type { Schema } from "jsonschema";
 import { hunterRef } from "../lib/admin.js";
 import { validate } from "../lib/validate.js";
 import { buildFromBmi, DEFAULT_APPEARANCE } from "../program/avatar.js";
+import { shownTitle, titleTierOf } from "../program/cosmetics.js";
 import {
   buildBoard,
   countryTitle,
@@ -45,7 +46,11 @@ export function rankingDoc(uid: string, h: HunterDoc, now: number): RankingDoc {
   return {
     uid,
     displayName: h.displayName,
-    title: h.titles?.length ? h.titles[h.titles.length - 1] : null,
+    title: shownTitle(h),
+    titleTier: (() => {
+      const t = shownTitle(h);
+      return t ? titleTierOf(h, t) : null;
+    })(),
     rank: h.rank,
     level: h.level,
     power: power(ranked.xp, h.shadowPower ?? 0),
@@ -58,6 +63,7 @@ export function rankingDoc(uid: string, h: HunterDoc, now: number): RankingDoc {
     // Phase 10: the look is public; the build (from BMI) only when opted in, and never height or weight.
     appearance: h.appearance ?? DEFAULT_APPEARANCE,
     build: h.showBuild ? buildFromBmi(h.profile.bmi).build : null,
+    look: { outfit: h.equipped?.outfit ?? null, aura: h.equipped?.aura ?? null, emote: h.equipped?.emote ?? null },
     updatedAt: now,
   };
 }
@@ -71,6 +77,7 @@ const toEntry = (d: RankingDoc): Omit<BoardEntry, "change"> => ({
   uid: d.uid,
   displayName: d.displayName,
   title: d.title,
+  titleTier: d.titleTier ?? null,
   rank: d.rank,
   level: d.level,
   power: d.power,
@@ -81,6 +88,7 @@ const toEntry = (d: RankingDoc): Omit<BoardEntry, "change"> => ({
   // Docs written before phase 10 have neither field.
   appearance: d.appearance ?? DEFAULT_APPEARANCE,
   build: d.build ?? null,
+  look: d.look ?? { outfit: null, aura: null, emote: null },
 });
 
 interface Snapshot {

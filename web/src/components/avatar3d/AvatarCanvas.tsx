@@ -7,8 +7,10 @@ import * as THREE from "three";
 import { heightScale, type Appearance } from "@/lib/avatar";
 import type { Rank } from "@/lib/game";
 
-import { AvatarModel, type AvatarPose } from "./AvatarModel";
+import { AvatarModel, type AvatarModelProps, type AvatarPose } from "./AvatarModel";
+import { emoteDuration } from "./emotes";
 import { AvatarStage } from "./AvatarPlaceholder";
+import { usePrefs } from "@/lib/prefs";
 
 export interface AvatarCanvasProps {
   appearance: Appearance;
@@ -18,6 +20,9 @@ export interface AvatarCanvasProps {
   muscle: number;
   rank: string;
   pose?: AvatarPose;
+  outfit?: AvatarModelProps["outfit"];
+  auraColors?: AvatarModelProps["auraColors"];
+  emote?: AvatarModelProps["emote"];
   /** Drag (or arrow keys) to turn the model; otherwise a slow turntable. */
   interactive?: boolean;
   /** Floor grid and a fixed 175 cm post, with a fixed camera so height reads. */
@@ -63,6 +68,8 @@ class Fallback3D extends Component<{ fallback: ReactNode; children: ReactNode },
 export function AvatarCanvas(props: AvatarCanvasProps) {
   const { appearance, heightCm, bmi, muscle, rank, interactive = false, showGrid = false, className, label } = props;
   const [webgl] = useState(supports3D);
+  const prefs = usePrefs();
+  const saver = prefs.avatarQuality === "saver";
   const [lowDpr, setLowDpr] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const visible = useRef(true);
@@ -116,18 +123,28 @@ export function AvatarCanvas(props: AvatarCanvasProps) {
           <Canvas
             flat
             frameloop="demand"
-            dpr={lowDpr ? 1 : [1, 2]}
+            dpr={lowDpr || saver ? 1 : [1, 2]}
             gl={{ alpha: true, antialias: true, powerPreference: "low-power" }}
             camera={{ fov: FOV, near: 0.1, far: 30, position: [0, 1, 6] }}
             style={{ position: "absolute", inset: 0 }}
             aria-hidden
           >
-            <Driver visibleRef={visible} onSlow={() => setLowDpr(true)} />
-            <Framing heightCm={heightCm} showGrid={showGrid} />
+            <Driver visibleRef={visible} fps={saver ? 20 : FPS} onSlow={() => setLowDpr(true)} />
+            <Framing heightCm={heightCm} showGrid={showGrid} flame={Boolean(props.auraColors)} />
             <Lights rank={r} />
             {showGrid && <Grid />}
-            <Turntable yawRef={yaw} interactive={interactive}>
-              <AvatarModel appearance={appearance} heightCm={heightCm} bmi={bmi} muscle={muscle} rank={r} pose={props.pose} />
+            <Turntable yawRef={yaw} interactive={interactive} spin={prefs.avatarSpin} emote={props.emote}>
+              <AvatarModel
+                appearance={appearance}
+                heightCm={heightCm}
+                bmi={bmi}
+                muscle={muscle}
+                rank={r}
+                pose={props.pose}
+                outfit={props.outfit}
+                auraColors={props.auraColors}
+                emote={props.emote}
+              />
             </Turntable>
           </Canvas>
         </Fallback3D>
@@ -140,7 +157,7 @@ export default AvatarCanvas;
 
 
 /** 30 fps on-demand rendering while visible; reports sustained slow frames. */
-function Driver({ visibleRef, onSlow }: { visibleRef: RefObject<boolean>; onSlow: () => void }) {
+function Driver({ visibleRef, fps, onSlow }: { visibleRef: RefObject<boolean>; fps: number; onSlow: () => void }) {
   const invalidate = useThree((s) => s.invalidate);
   const stats = useRef({ last: 0, since: 0, sum: 0, count: 0, warm: 0 });
 
@@ -150,14 +167,14 @@ function Driver({ visibleRef, onSlow }: { visibleRef: RefObject<boolean>; onSlow
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
       if (!visibleRef.current || document.hidden) return;
-      if (now - last >= 1000 / FPS - 2) {
+      if (now - last >= 1000 / fps - 2) {
         last = now;
         invalidate();
       }
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [invalidate, visibleRef]);
+  }, [invalidate, visibleRef, fps]);
 
   useFrame(() => {
     const now = performance.now();
@@ -189,7 +206,7 @@ function Driver({ visibleRef, onSlow }: { visibleRef: RefObject<boolean>; onSlow
  * shorter than a 190 cm one; it only widens for heights past the frame.
  * Without it, the camera fits the figure.
  */
-function Framing({ heightCm, showGrid }: { heightCm: number; showGrid: boolean }) {
+function Framing({ heightCm, showGrid, flame }: { heightCm: number; showGrid: boolean; flame: boolean }) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height));
   const invalidate = useThree((s) => s.invalidate);
@@ -197,7 +214,8 @@ function Framing({ heightCm, showGrid }: { heightCm: number; showGrid: boolean }
 
   useEffect(() => {
     // Headroom for the level-up pose (hands above the head).
-    const top = showGrid ? Math.max(2.3, h * 1.13) : h * 1.13;
+    // A flame aura's tongues rise well above the head, so leave room for them.
+    const top = flame ? Math.max(showGrid ? 2.3 : 0, h * 1.42) : showGrid ? Math.max(2.3, h * 1.13) : h * 1.13;
     const bottom = showGrid ? -0.06 : -0.04;
     const halfW = showGrid ? 0.78 : Math.max(0.42, h * 0.27);
     const cy = (top + bottom) / 2;
@@ -209,7 +227,7 @@ function Framing({ heightCm, showGrid }: { heightCm: number; showGrid: boolean }
     camera.lookAt(0, cy, 0);
     camera.updateProjectionMatrix();
     invalidate();
-  }, [camera, aspect, h, showGrid, invalidate]);
+  }, [camera, aspect, h, showGrid, flame, invalidate]);
   return null;
 }
 
@@ -225,18 +243,48 @@ function Lights({ rank }: { rank: Rank }) {
   );
 }
 
-function Turntable({ yawRef, interactive, children }: { yawRef: RefObject<{ angle: number; velocity: number; dragging: boolean }>; interactive: boolean; children: ReactNode }) {
+/** Slow spin (or drag); while an emote plays it turns to face the viewer. */
+function Turntable({
+  yawRef,
+  interactive,
+  spin,
+  emote,
+  children,
+}: {
+  yawRef: RefObject<{ angle: number; velocity: number; dragging: boolean }>;
+  interactive: boolean;
+  /** The slow turntable on avatars you aren't dragging (Settings). */
+  spin: boolean;
+  emote?: AvatarModelProps["emote"];
+  children: ReactNode;
+}) {
   const g = useRef<THREE.Group>(null);
-  const reduced = useMemo(() => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches, []);
+  const facing = useRef<{ at: number; until: number | null } | null>(null);
+  useEffect(() => {
+    facing.current = emote ? { at: emote.at, until: null } : null;
+  }, [emote?.at]); // eslint-disable-line react-hooks/exhaustive-deps
   useFrame((_, delta) => {
     const y = yawRef.current;
     const dt = Math.min(delta, 0.1);
+    const f = facing.current;
+    if (f && emote) {
+      const now = performance.now() / 1000;
+      f.until ??= now + emoteDuration(emote.id);
+      if (now < f.until && !y.dragging) {
+        const front = Math.round(y.angle / (Math.PI * 2)) * Math.PI * 2;
+        y.angle += (front - y.angle) * Math.min(1, dt * 6);
+        y.velocity = 0;
+        if (g.current) g.current.rotation.y = y.angle;
+        return;
+      }
+      facing.current = null;
+    }
     if (interactive) {
       if (!y.dragging) {
         y.angle += y.velocity * dt;
         y.velocity *= Math.pow(0.04, dt);
       }
-    } else if (!reduced) {
+    } else if (spin) {
       y.angle += dt * 0.32;
     }
     if (g.current) g.current.rotation.y = y.angle;

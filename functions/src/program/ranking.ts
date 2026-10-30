@@ -59,6 +59,8 @@ export interface BoardEntry {
   uid: string;
   displayName: string;
   title: string | null;
+  /** Phase 11: the title's tier, for its colour (hidden titles aren't named in the public catalog). */
+  titleTier: string | null;
   rank: string;
   level: number;
   power: number;
@@ -69,6 +71,8 @@ export interface BoardEntry {
   /** Phase 10: the avatar's look, and its build only when the hunter opted in. */
   appearance: Appearance;
   build: Build | null;
+  /** Phase 11: the worn outfit, aura and signature emote (ids; null = default). */
+  look: { outfit: string | null; aura: string | null; emote: string | null };
   /** Places moved since last week's snapshot: positive is up, null is new. */
   change: number | null;
 }

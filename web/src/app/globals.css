@@ -232,7 +232,8 @@ body {
   background: var(--bar-selected);
 }
 .sys-tab[aria-selected="true"],
-.sys-tab[aria-pressed="true"] {
+.sys-tab[aria-pressed="true"],
+.sys-tab[aria-checked="true"] {
   border-color: #9fe6ff;
   background: var(--bar-selected);
   box-shadow: 0 0 10px rgb(95 208 240 / 0.45);
@@ -515,4 +516,16 @@ button.bar-icon:hover {
       0 0 18px rgb(94 203 250 / 0.85),
       inset 0 0 12px rgb(94 203 250 / 0.4);
   }
+}
+
+/* Streak flame: a slow flicker (Phase 12). */
+@keyframes streak-flicker {
+  0%, 100% { transform: scale(1, 1) rotate(0deg); }
+  25% { transform: scale(0.96, 1.05) rotate(-2deg); }
+  50% { transform: scale(1.03, 0.97) rotate(1.5deg); }
+  75% { transform: scale(0.98, 1.03) rotate(-1deg); }
+}
+.streak-flame {
+  transform-origin: 50% 90%;
+  animation: streak-flicker 1.6s ease-in-out infinite;
 }
