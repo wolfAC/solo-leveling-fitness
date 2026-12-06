@@ -14,6 +14,21 @@ val tauriProperties = Properties().apply {
     }
 }
 
+// Release signing comes from gen/android/keystore.properties (gitignored):
+//   storeFile=my-release.keystore   (relative to gen/android, or absolute)
+//   storePassword=...
+//   keyAlias=...
+//   keyPassword=...
+// It must be the same key for every release of this app id, or Android refuses
+// to update an installed copy. Without the file the release build is unsigned.
+val keystoreProperties = Properties().apply {
+    val propFile = rootProject.file("keystore.properties")
+    if (propFile.exists()) {
+        propFile.inputStream().use { load(it) }
+    }
+}
+val hasReleaseKeystore = keystoreProperties.containsKey("storeFile")
+
 android {
     compileSdk = 37
     namespace = "dev.wolf.solo_leveling_fitness.app"
@@ -24,6 +39,16 @@ android {
         targetSdk = 37
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
+    }
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                storeFile = rootProject.file(keystoreProperties["storeFile"] as String)
+                storePassword = keystoreProperties["storePassword"] as String
+                keyAlias = keystoreProperties["keyAlias"] as String
+                keyPassword = keystoreProperties["keyPassword"] as String
+            }
+        }
     }
     buildTypes {
         getByName("debug") {
@@ -39,6 +64,9 @@ android {
             }
         }
         getByName("release") {
+            if (hasReleaseKeystore) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             optimization {
                enable = true
             }

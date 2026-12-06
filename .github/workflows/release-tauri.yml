@@ -1,0 +1,117 @@
+name: Release (Tauri Android)
+
+# Builds a signed Android APK and attaches it to a draft GitHub release.
+# Trigger by pushing a tag like v0.2.0 after bumping the version in
+# src-tauri/tauri.conf.json and package.json (docs/TAURI.md, phase 6).
+# iOS is built and uploaded to TestFlight from a Mac; GitHub cannot distribute it.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: release-tauri-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: App version must match the tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          V=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          P=$(node -p "require('./package.json').version")
+          if [ "v$V" != "$GITHUB_REF_NAME" ] || [ "$V" != "$P" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match src-tauri/tauri.conf.json ($V) and package.json ($P). Bump both before tagging."
+            exit 1
+          fi
+
+  android:
+    needs: guard
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK
+        run: |
+          sdkmanager "ndk;28.2.13676358"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - run: pnpm install --frozen-lockfile
+
+      # NEXT_PUBLIC_* values for the static export: the Firebase web config and
+      # NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID. Public by nature, but kept out of the repo.
+      - name: Write the prod build env file
+        env:
+          SL_ENV_PROD: ${{ secrets.SL_ENV_PROD }}
+        run: |
+          if [ -z "$SL_ENV_PROD" ]; then
+            echo "::error::SL_ENV_PROD is not set (the NEXT_PUBLIC_* lines of web/.env.prod)."
+            exit 1
+          fi
+          printf '%s\n' "$SL_ENV_PROD" > web/.env.prod
+
+      - name: Configure release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 is not set. An unsigned or differently signed APK cannot update an installed one."
+            exit 1
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > src-tauri/gen/android/release.keystore
+          {
+            echo "storeFile=release.keystore"
+            echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
+            echo "keyAlias=$ANDROID_KEY_ALIAS"
+            echo "keyPassword=$ANDROID_KEYSTORE_PASSWORD"
+          } > src-tauri/gen/android/keystore.properties
+
+      - name: Build signed APK
+        env:
+          SL_ENV: prod
+        run: pnpm tauri android build --apk --target aarch64
+
+      - name: Create the draft release with the APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          APK=$(find src-tauri/gen/android/app/build/outputs/apk -name "*release*.apk" | head -1)
+          [ -n "$APK" ] || { echo "::error::No release APK was produced"; exit 1; }
+          if jarsigner -verify "$APK" 2>&1 | grep -q "no manifest"; then
+            echo "::error::The APK is not signed."
+            exit 1
+          fi
+          NAME="SoloLevelingArise_${GITHUB_REF_NAME#v}_android.apk"
+          cp "$APK" "$NAME"
+          gh release create "$GITHUB_REF_NAME" "$NAME" --draft \
+            --title "Solo Leveling Arise $GITHUB_REF_NAME" \
+            --notes "Android APK. Smoke-test it, then publish this draft."

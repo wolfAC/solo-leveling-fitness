@@ -126,6 +126,14 @@ Port one at a time, each with its own device check.
 **Exit:** release-signed APK and an iOS archive both install and pass the full loop.
 
 ### Phase 6: CI and releases
+
+**Status (2026-12-07): workflow and release signing written; the workflow has not run.** Only the YAML was parsed and the Gradle change built a debug APK.
+- `.github/workflows/release-tauri.yml`: on a `v*` tag, checks that the tag matches `src-tauri/tauri.conf.json` and `package.json`, builds a signed release APK (`aarch64`), refuses an unsigned one, and creates a **draft** release with the APK attached. Publish the draft to roll out.
+- `src-tauri/gen/android/app/build.gradle.kts` reads `gen/android/keystore.properties` (gitignored) for release signing.
+- Repository secrets to add: `SL_ENV_PROD` (the `NEXT_PUBLIC_*` lines of `web/.env.prod`, including `NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID`), `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`. **Make a new release keystore for this app and back it up; every later release must use the same one.** Do not reuse Pulse's or any other project's keystore.
+- Not done: the in-app Android update check (it needs to know whether `wolfAC/solo-leveling-fitness` releases are public), and the iOS archive and TestFlight upload (needs Xcode).
+- The release build also needs the Play Integrity provider registered in App Check, and the release signing SHA-1 added to the Firebase Android app, or sign-in and App Check fail on release builds.
+
 - `.github/workflows/release-tauri.yml` (adapted from Pulse): on `v*` tags, build a signed Android APK/AAB and attach to a draft GitHub release. The workflow fails if the tag and `tauri.conf.json` versions differ.
 - Secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `SL_ENV_PROD` (the `NEXT_PUBLIC_*` lines only).
 - Android in-app update check against the GitHub releases API, opening the APK asset.
