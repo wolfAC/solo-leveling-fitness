@@ -5,6 +5,8 @@
 // instead of to flutter_inappwebview. Handlers talk to Tauri plugins through
 // dynamic imports, so a normal browser build never loads them.
 
+import { haversineM } from "../geo/route";
+
 export type Reply = (eventType: string, payload: Record<string, unknown>) => void;
 type Payload = Record<string, unknown>;
 type Handler = (payload: Payload, reply: Reply) => Promise<Payload | void>;
@@ -33,6 +35,18 @@ type Invoke = (command: string, args?: Payload) => Promise<unknown>;
 let invokeImpl: Invoke = async (command, args) => (await import("@tauri-apps/api/core")).invoke(command, args);
 
 const invoke: Invoke = (command, args) => invokeImpl(command, args);
+
+/** Plugin modules are loaded on first use, so a browser build never pulls them in. Tests swap them. */
+const defaultPlugins = {
+  haptics: () => import("@tauri-apps/plugin-haptics"),
+  notification: () => import("@tauri-apps/plugin-notification"),
+  geolocation: () => import("@tauri-apps/plugin-geolocation"),
+  events: () => import("@tauri-apps/api/event"),
+};
+let plugins: typeof defaultPlugins = { ...defaultPlugins };
+
+const realSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+let sleep = realSleep;
 
 /** The Android app's public Firebase ids, from shell/lib/core/config/firebase_values.dart. Not secrets. */
 const FIREBASE_ANDROID: Record<string, Payload> = {
@@ -66,6 +80,127 @@ const handlers: Record<string, Handler> = {
     throw new Error("Sign in with Apple is not available on this device.");
   },
 
+  // --- Haptics (the Android and iOS WebViews do not all honour navigator.vibrate) ---
+
+  HAPTIC: async ({ pattern }) => {
+    const h = await plugins.haptics();
+    const impact = (style: "light" | "medium" | "heavy") => h.impactFeedback(style);
+    switch (pattern) {
+      case "light":
+      case "medium":
+      case "heavy":
+        await impact(pattern);
+        break;
+      case "success":
+        await impact("medium");
+        await sleep(80);
+        await impact("light");
+        break;
+      case "warning":
+        await impact("heavy");
+        await sleep(140);
+        await impact("heavy");
+        break;
+      case "penalty":
+        for (let i = 0; i < 3; i++) {
+          await impact("heavy");
+          await sleep(160);
+        }
+        break;
+    }
+  },
+
+  // --- Local notifications ---
+
+  SCHEDULE_NOTIFICATION: async (p) => {
+    const at = new Date(String(p.at));
+    if (Number.isNaN(at.getTime()) || at.getTime() <= Date.now()) return;
+    const n = await plugins.notification();
+    if (!(await ensureNotifications(n))) return;
+    n.sendNotification({
+      id: notificationId(String(p.id)),
+      channelId: QUEST_CHANNEL,
+      title: String(p.title ?? ""),
+      body: String(p.body ?? ""),
+      schedule: n.Schedule.at(at, false, true),
+    });
+  },
+
+  CANCEL_NOTIFICATION: async (p) => {
+    const n = await plugins.notification();
+    await n.cancel([notificationId(String(p.id))]);
+  },
+
+  // --- One coarse location fix for Nearby ---
+
+  LOCATION_ONCE: async () => {
+    const geo = await plugins.geolocation();
+    if (!(await ensureLocation(geo))) throw new Error("Location permission is off.");
+    // Low accuracy is enough: the server only keeps a ~5 km cell.
+    const pos = await geo.getCurrentPosition({ enableHighAccuracy: false, timeout: 20_000, maximumAge: 5 * 60_000 });
+    return { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy };
+  },
+
+  // --- GPS runs (foreground only until the run-tracker plugin exists) ---
+
+  RUN_TRACK_START: async (_p, reply) => {
+    await stopTracking();
+    const geo = await plugins.geolocation();
+    if (!(await ensureLocation(geo))) return;
+    const run: Run = { points: [], distanceM: 0, startedAt: Date.now(), watchId: null, ticker: null, wakeLock: null };
+    track = run;
+    void navigator.wakeLock?.request("screen").then((l) => (run.wakeLock = l)).catch(() => {});
+    run.watchId = await geo.watchPosition({ enableHighAccuracy: true, timeout: 10_000, maximumAge: 0 }, (pos) => {
+      if (pos) onFix(run, pos);
+    });
+    run.ticker = setInterval(() => {
+      const elapsedSec = (Date.now() - run.startedAt) / 1000;
+      reply("RUN_TRACK_TICK", {
+        distanceM: run.distanceM,
+        elapsedSec,
+        paceSecPerKm: run.distanceM >= 100 ? elapsedSec / (run.distanceM / 1000) : null,
+      });
+    }, 1000);
+  },
+
+  RUN_TRACK_STOP: async () => {
+    const run = track;
+    const points = run?.points ?? [];
+    const startedAt = run?.startedAt;
+    await stopTracking();
+    let steps: number | null = null;
+    if (startedAt !== undefined) {
+      // Optional: without the health plugin the server skips the steps check.
+      try {
+        const r = (await invoke("plugin:health|steps_in_interval", { start: startedAt, end: Date.now() })) as Payload;
+        if (typeof r?.steps === "number") steps = r.steps;
+      } catch {
+        steps = null;
+      }
+    }
+    // Foreground tracking cannot see mocked locations, so it does not claim
+    // "shell" (verified GPS). The run-tracker plugin reports the mocked count
+    // and tracks in the background; it will replace this with source "shell".
+    return { points, steps, mockedCount: 0, source: "browser" };
+  },
+
+  // --- Proximity push-ups (needs the proximity plugin) ---
+
+  PROXIMITY_COUNT_START: async (_p, reply) => {
+    await stopProximity();
+    try {
+      const { listen } = await plugins.events();
+      unlistenProximity = await listen("proximity-rep", () => reply("PROXIMITY_REP", { at: Date.now() }));
+      await invoke("plugin:proximity|start");
+    } catch {
+      await stopProximity();
+    }
+  },
+
+  PROXIMITY_COUNT_STOP: async () => {
+    await stopProximity();
+  },
+
   AUTH_SIGN_OUT: async () => {
     await invoke("plugin:native-auth|sign_out").catch(() => {});
   },
@@ -80,6 +215,86 @@ const handlers: Record<string, Handler> = {
     return { token: result.token, expireTimeMillis: result.expireTimeMillis };
   },
 };
+
+// --- helpers for the handlers above ---
+
+const QUEST_CHANNEL = "quests";
+let questChannel: Promise<void> | null = null;
+
+/** Stable 31-bit id per string (FNV-1a), so the same id replaces itself across launches. */
+export function notificationId(id: string): number {
+  let hash = 0x811c9dc5;
+  for (const byte of new TextEncoder().encode(id)) hash = Math.imul(hash ^ byte, 0x01000193) >>> 0;
+  return hash & 0x7fffffff;
+}
+
+async function ensureNotifications(n: Awaited<ReturnType<typeof plugins.notification>>): Promise<boolean> {
+  let granted = await n.isPermissionGranted();
+  if (!granted) granted = (await n.requestPermission()) === "granted";
+  if (!granted) return false;
+  // One shared promise: several warnings are usually scheduled in a row.
+  questChannel ??= n
+    .createChannel({
+      id: QUEST_CHANNEL,
+      name: "Quests",
+      description: "Daily quest and Penalty Zone warnings",
+      importance: n.Importance.High,
+    })
+    .catch((e: unknown) => {
+      questChannel = null;
+      throw e;
+    });
+  await questChannel;
+  return true;
+}
+
+async function ensureLocation(geo: Awaited<ReturnType<typeof plugins.geolocation>>): Promise<boolean> {
+  let status = await geo.checkPermissions();
+  if (status.location !== "granted" && status.coarseLocation !== "granted") {
+    status = await geo.requestPermissions(["location"]);
+  }
+  return status.location === "granted" || status.coarseLocation === "granted";
+}
+
+interface Run {
+  points: { lat: number; lng: number; t: number; acc: number }[];
+  distanceM: number;
+  startedAt: number;
+  watchId: number | null;
+  ticker: ReturnType<typeof setInterval> | null;
+  wakeLock: WakeLockSentinel | null;
+}
+
+let track: Run | null = null;
+let unlistenProximity: (() => void) | null = null;
+
+/** Fixes worse than this are kept for the server but left out of the live HUD. */
+const HUD_ACCURACY_M = 30;
+
+function onFix(run: Run, pos: { timestamp: number; coords: { latitude: number; longitude: number; accuracy: number } }) {
+  const p = { lat: pos.coords.latitude, lng: pos.coords.longitude, t: pos.timestamp, acc: pos.coords.accuracy };
+  const prev = run.points[run.points.length - 1];
+  if (prev && p.acc <= HUD_ACCURACY_M && prev.acc <= HUD_ACCURACY_M) run.distanceM += haversineM(prev, p);
+  run.points.push(p);
+}
+
+async function stopTracking(): Promise<void> {
+  const run = track;
+  track = null;
+  if (!run) return;
+  if (run.ticker) clearInterval(run.ticker);
+  void run.wakeLock?.release().catch(() => {});
+  if (run.watchId !== null) {
+    const geo = await plugins.geolocation();
+    await geo.clearWatch(run.watchId).catch(() => {});
+  }
+}
+
+async function stopProximity(): Promise<void> {
+  unlistenProximity?.();
+  unlistenProximity = null;
+  await invoke("plugin:proximity|stop").catch(() => {});
+}
 
 /** Runs the handler for `eventType`; requests the shell cannot serve fail cleanly. */
 export function tauriPost(eventType: string, payload: Payload = {}, reply: Reply): void {
@@ -117,6 +332,13 @@ export function startTauriLifecycle(reply: Reply): void {
 
 export const __test = {
   handlers,
+  setPlugins(p: Partial<typeof defaultPlugins> | null) {
+    plugins = { ...defaultPlugins, ...(p ?? {}) };
+    questChannel = null;
+  },
+  setSleep(fn: ((ms: number) => Promise<void>) | null) {
+    sleep = fn ?? realSleep;
+  },
   setInvoke(fn: Invoke | null) {
     invokeImpl = fn ?? (async (command, args) => (await import("@tauri-apps/api/core")).invoke(command, args));
   },

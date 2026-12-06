@@ -1,6 +1,6 @@
 import { expect } from "chai";
 
-import { __test, describe as describeError, isTauri, tauriPost } from "../../src/lib/native/tauri";
+import { __test, describe as describeError, isTauri, notificationId, tauriPost } from "../../src/lib/native/tauri";
 
 // The Tauri side of the native bridge (docs/TAURI.md). Handlers need a webview,
 // so these cover the routing and the failure replies that don't.
@@ -143,6 +143,208 @@ describe("tauri bridge", () => {
       tauriPost("AUTH_SIGN_OUT", {}, reply);
       await wait();
       expect(sent).to.have.length(0);
+    });
+  });
+
+  describe("native capabilities", () => {
+    const wait = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+    type AnyFn = (...a: never[]) => unknown;
+    const fake = <T,>(o: T) => (async () => o) as unknown as AnyFn;
+
+    afterEach(() => {
+      __test.setPlugins(null);
+      __test.setSleep(null);
+      __test.setInvoke(null);
+    });
+
+    it("hashes notification ids like the Flutter shell (FNV-1a, 31 bits)", () => {
+      const reference = (id: string) => {
+        // Independent of the implementation: BigInt arithmetic instead of Math.imul.
+        const mask = BigInt(0xffffffff);
+        let h = BigInt(0x811c9dc5);
+        for (const b of Buffer.from(id)) h = ((h ^ BigInt(b)) * BigInt(0x01000193)) & mask;
+        return Number(h & BigInt(0x7fffffff));
+      };
+      for (const id of ["quest-warning", "penalty-2026-12-07", "a", ""]) expect(notificationId(id)).to.equal(reference(id));
+    });
+
+    it("plays the penalty haptic as three heavy impacts", async () => {
+      const styles: string[] = [];
+      __test.setSleep(async () => {});
+      __test.setPlugins({
+        haptics: fake({ impactFeedback: async (s: string) => void styles.push(s) }) as never,
+      });
+      const { reply } = collect();
+      tauriPost("HAPTIC", { pattern: "penalty" }, reply);
+      await wait();
+      expect(styles).to.deep.equal(["heavy", "heavy", "heavy"]);
+    });
+
+    it("plays success as medium then light", async () => {
+      const styles: string[] = [];
+      __test.setSleep(async () => {});
+      __test.setPlugins({ haptics: fake({ impactFeedback: async (s: string) => void styles.push(s) }) as never });
+      tauriPost("HAPTIC", { pattern: "success" }, collect().reply);
+      await wait();
+      expect(styles).to.deep.equal(["medium", "light"]);
+    });
+
+    function notificationPlugin(granted: boolean) {
+      const log = { sent: [] as Record<string, unknown>[], cancelled: [] as number[][], channels: 0, asked: 0 };
+      const plugin = {
+        isPermissionGranted: async () => granted,
+        requestPermission: async () => {
+          log.asked++;
+          return "denied";
+        },
+        createChannel: async () => void log.channels++,
+        sendNotification: (o: Record<string, unknown>) => void log.sent.push(o),
+        cancel: async (ids: number[]) => void log.cancelled.push(ids),
+        Importance: { High: 4 },
+        Schedule: { at: (date: Date, repeating: boolean, allowWhileIdle: boolean) => ({ at: { date, repeating, allowWhileIdle } }) },
+      };
+      __test.setPlugins({ notification: fake(plugin) as never });
+      return log;
+    }
+
+    it("schedules a future notification once on the quests channel", async () => {
+      const log = notificationPlugin(true);
+      const at = new Date(Date.now() + 3_600_000).toISOString();
+      tauriPost("SCHEDULE_NOTIFICATION", { id: "quest-warning", title: "T", body: "B", at }, collect().reply);
+      tauriPost("SCHEDULE_NOTIFICATION", { id: "other", title: "T2", body: "B2", at }, collect().reply);
+      await wait(5);
+      expect(log.channels).to.equal(1);
+      expect(log.sent).to.have.length(2);
+      expect(log.sent[0]).to.include({ id: notificationId("quest-warning"), channelId: "quests", title: "T", body: "B" });
+      expect((log.sent[0].schedule as { at: { allowWhileIdle: boolean } }).at.allowWhileIdle).to.equal(true);
+    });
+
+    it("skips notifications in the past or without permission", async () => {
+      let log = notificationPlugin(true);
+      tauriPost("SCHEDULE_NOTIFICATION", { id: "x", title: "T", body: "B", at: new Date(Date.now() - 1000).toISOString() }, collect().reply);
+      await wait(5);
+      expect(log.sent).to.have.length(0);
+
+      log = notificationPlugin(false);
+      tauriPost("SCHEDULE_NOTIFICATION", { id: "x", title: "T", body: "B", at: new Date(Date.now() + 60_000).toISOString() }, collect().reply);
+      await wait(5);
+      expect(log.asked).to.equal(1);
+      expect(log.sent).to.have.length(0);
+    });
+
+    it("cancels by the same hashed id", async () => {
+      const log = notificationPlugin(true);
+      tauriPost("CANCEL_NOTIFICATION", { id: "quest-warning" }, collect().reply);
+      await wait(5);
+      expect(log.cancelled).to.deep.equal([[notificationId("quest-warning")]]);
+    });
+
+    function geoPlugin(opts: { granted: boolean; onWatch?: (cb: (p: unknown) => void) => void }) {
+      const log = { cleared: [] as number[], requested: 0 };
+      const status = (g: boolean) => ({ location: g ? "granted" : "denied", coarseLocation: g ? "granted" : "denied" });
+      __test.setPlugins({
+        geolocation: fake({
+          checkPermissions: async () => status(false),
+          requestPermissions: async () => {
+            log.requested++;
+            return status(opts.granted);
+          },
+          getCurrentPosition: async () => ({ timestamp: 1, coords: { latitude: 12.9, longitude: 77.6, accuracy: 120 } }),
+          watchPosition: async (_o: unknown, cb: (p: unknown) => void) => {
+            opts.onWatch?.(cb);
+            return 7;
+          },
+          clearWatch: async (id: number) => void log.cleared.push(id),
+        }) as never,
+      });
+      return log;
+    }
+
+    it("answers LOCATION_ONCE with lat, lng and accuracy", async () => {
+      geoPlugin({ granted: true });
+      const { sent, reply } = collect();
+      tauriPost("LOCATION_ONCE", { requestId: "l1" }, reply);
+      await wait(5);
+      expect(sent[0].eventType).to.equal("LOCATION_RESULT");
+      expect(sent[0].payload).to.deep.equal({ lat: 12.9, lng: 77.6, acc: 120, requestId: "l1" });
+    });
+
+    it("fails LOCATION_ONCE when permission is refused", async () => {
+      geoPlugin({ granted: false });
+      const { sent, reply } = collect();
+      tauriPost("LOCATION_ONCE", { requestId: "l2" }, reply);
+      await wait(5);
+      expect(sent[0].payload.error).to.equal("Location permission is off.");
+    });
+
+    it("records a run and returns it as an unverified (browser) track", async () => {
+      let feed: (p: unknown) => void = () => {};
+      const log = geoPlugin({ granted: true, onWatch: (cb) => (feed = cb) });
+      __test.setInvoke(async () => ({ steps: 4321 }));
+      const { sent, reply } = collect();
+      tauriPost("RUN_TRACK_START", {}, reply);
+      await wait(5);
+      // Two fixes about 111 m apart (0.001 degrees of latitude).
+      feed({ timestamp: 1_000, coords: { latitude: 12.0, longitude: 77.0, accuracy: 5 } });
+      feed({ timestamp: 31_000, coords: { latitude: 12.001, longitude: 77.0, accuracy: 5 } });
+      tauriPost("RUN_TRACK_STOP", { requestId: "r1" }, reply);
+      await wait(5);
+      const result = sent.find((e) => e.eventType === "RUN_TRACK_RESULT")!;
+      expect(result.payload.requestId).to.equal("r1");
+      expect(result.payload.source).to.equal("browser");
+      expect(result.payload.mockedCount).to.equal(0);
+      expect(result.payload.steps).to.equal(4321);
+      expect(result.payload.points).to.have.length(2);
+      expect(log.cleared).to.deep.equal([7]);
+    });
+
+    it("returns no steps when the health plugin is missing", async () => {
+      geoPlugin({ granted: true });
+      __test.setInvoke(async () => {
+        throw new Error("plugin not found");
+      });
+      const { sent, reply } = collect();
+      tauriPost("RUN_TRACK_START", {}, reply);
+      await wait(5);
+      tauriPost("RUN_TRACK_STOP", { requestId: "r2" }, reply);
+      await wait(5);
+      const result = sent.find((e) => e.eventType === "RUN_TRACK_RESULT")!;
+      expect(result.payload.steps).to.equal(null);
+    });
+
+    it("returns an empty track if the run never started", async () => {
+      __test.setInvoke(async () => {
+        throw new Error("n/a");
+      });
+      const { sent, reply } = collect();
+      tauriPost("RUN_TRACK_STOP", { requestId: "r3" }, reply);
+      await wait(5);
+      expect(sent[0].payload).to.deep.equal({ points: [], steps: null, mockedCount: 0, source: "browser", requestId: "r3" });
+    });
+
+    it("relays proximity reps from the plugin and stops listening", async () => {
+      let emit: () => void = () => {};
+      let unlistened = 0;
+      const commands: string[] = [];
+      __test.setPlugins({
+        events: fake({
+          listen: async (_n: string, cb: () => void) => {
+            emit = cb;
+            return () => void unlistened++;
+          },
+        }) as never,
+      });
+      __test.setInvoke(async (c) => void commands.push(c));
+      const { sent, reply } = collect();
+      tauriPost("PROXIMITY_COUNT_START", {}, reply);
+      await wait(5);
+      emit();
+      expect(sent.map((e) => e.eventType)).to.deep.equal(["PROXIMITY_REP"]);
+      tauriPost("PROXIMITY_COUNT_STOP", {}, reply);
+      await wait(5);
+      expect(unlistened).to.be.greaterThan(0);
+      expect(commands).to.include("plugin:proximity|start");
+      expect(commands).to.include("plugin:proximity|stop");
     });
   });
 });

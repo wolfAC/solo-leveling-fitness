@@ -91,6 +91,20 @@ The web side keeps the existing `AUTH_*` and `APP_CHECK_TOKEN_*` contracts, so t
 **Exit on both devices:** sign in, finish a quest with App Check enforced, delete a test account.
 
 ### Phase 4: Native capabilities (parity with `shell/lib/core/native/`)
+
+**Status (2026-12-07): web side done with unit tests; installed on a Poco with the right permissions merged. Not yet tried by hand on the phone.**
+- Done in `web/src/lib/native/tauri.ts` (42 tests): haptics, scheduled and cancelled notifications on a `quests` channel (same FNV-1a ids as Flutter), `LOCATION_ONCE`, foreground run tracking with the live HUD tick, steps and proximity hooks. Manifest has `CAMERA`; location and notification permissions come from the plugins.
+- **Run tracking is foreground-only and reports `source: "browser"`.** The server gives verified-GPS credit, party bonuses and rank trials only to `source: "shell"`, and it rejects mocked locations. This build cannot see mocked locations and stops tracking when the screen locks, so it does not claim "shell". `tracking.ts` honours a `source` from the shell; Flutter sends none and stays trusted. Rank trials need the plugin below.
+- Local plugins still to write (Kotlin, then Swift). Each replaces a fallback in `tauri.ts`:
+
+| Plugin | Commands and events | Wraps |
+| --- | --- | --- |
+| `health` | `steps_in_interval {start, end}` (ms) -> `{steps}` | Health Connect (Android), HealthKit (iOS); needs the permission prompt for steps |
+| `proximity` | `start`, `stop`; emits `proximity-rep` per cover-then-uncover (min 300 ms apart) | `Sensor.TYPE_PROXIMITY`, `UIDevice.proximityState` |
+| `run-tracker` | `start`, `stop` -> `{points, mockedCount}`, emits `run-track-tick`; keeps tracking with the screen locked | Android foreground service + `Location.isMock`, iOS background location; then reply with no `source` so the run counts as "shell" |
+
+- Manual checks on the phone: grant location and notifications, finish a short walk, schedule a quest warning, haptics on tap, camera for rep counting.
+
 Port one at a time, each with its own device check.
 1. Haptics: `tauri-plugin-haptics` (the iOS WebView ignores `navigator.vibrate`).
 2. Notifications: `tauri-plugin-notification` for `SCHEDULE_NOTIFICATION` and `CANCEL_NOTIFICATION`, including the quest and penalty warnings and the Android 13 permission prompt.

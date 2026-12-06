@@ -42,7 +42,9 @@ function nativeTracker(onTick: (tick: TrackTick) => void): Tracker {
       off();
       const r = await request("RUN_TRACK_STOP");
       return {
-        source: "shell",
+        // The Tauri shell says "browser" while it cannot vouch for the fixes (no
+        // mock-location check yet); the Flutter shell sends no source and is trusted.
+        source: r.source === "browser" ? "browser" : "shell",
         points: (r.points as TrackPoint[]) ?? [],
         steps: typeof r.steps === "number" ? r.steps : null,
         mockedCount: Number(r.mockedCount) || 0,
