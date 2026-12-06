@@ -1,13 +1,17 @@
 "use client";
 
-// Web side of the Flutter shell bridge (docs/PLAN.md → §2, §3). The protocol
-// must match shell/lib/core/bridge/bridge_service.dart:
+// Web side of the native shell bridge (docs/PLAN.md → §2, §3). Two shells share
+// this API: the Flutter WebView shell and the Tauri shell (docs/TAURI.md). In
+// Tauri the events are handled in TypeScript by ./tauri.ts and there is no
+// handshake. The Flutter protocol must match shell/lib/core/bridge/bridge_service.dart:
 //   web → app  BRIDGE_READY (no token yet)
 //   app → web  SESSION_INIT {sessionToken}
 //   then every web → app message echoes that token.
 // Requests that expect an answer carry a `requestId`; the shell echoes it on
 // the matching *_RESULT event. The shell retries unacknowledged events, so a
 // result for a request that has already settled is ignored.
+
+import { isTauri, startTauriLifecycle, tauriPost } from "@/lib/native/tauri";
 
 const HANDLER_NAME = "nativeBridgeHandler";
 /** Added to the WebView user agent by the shell (web_app_host_page.dart). */
@@ -41,9 +45,10 @@ let sessionToken: string | null = null;
 let started = false;
 let readySent = false;
 
-/** True inside the Flutter shell, false in a normal browser and during prerender. */
+/** True inside the Flutter or Tauri shell, false in a normal browser and during prerender. */
 export function isNative(): boolean {
-  return typeof navigator !== "undefined" && navigator.userAgent.includes(SHELL_UA_MARKER);
+  if (typeof navigator === "undefined") return false;
+  return navigator.userAgent.includes(SHELL_UA_MARKER) || isTauri();
 }
 
 const newId = () => `EVT-${crypto.randomUUID()}`;
@@ -62,7 +67,16 @@ function envelope(eventType: string, payload: Record<string, unknown>, ackRequir
   };
 }
 
+/** Delivers a Tauri-handled result to the same dispatcher the Flutter shell uses. */
+function replyFromTauri(eventType: string, payload: Record<string, unknown>): void {
+  dispatch({ eventId: newId(), eventType, payload });
+}
+
 function post(event: ReturnType<typeof envelope>): void {
+  if (isTauri()) {
+    tauriPost(event.eventType, event.payload, replyFromTauri);
+    return;
+  }
   void window.flutter_inappwebview?.callHandler(HANDLER_NAME, event).catch(() => {
     // The shell logs rejected messages itself; a lost fire-and-forget event is
     // harmless and requests time out on their own.
@@ -147,6 +161,13 @@ export function start(): void {
   if (started || !isNative()) return;
   started = true;
   window.__nativeBridge = { dispatch };
+  if (isTauri()) {
+    // No handshake: the webview is only ever our own bundled app.
+    sessionToken = "tauri";
+    startTauriLifecycle(replyFromTauri);
+    for (const args of pending.splice(0)) send(...args);
+    return;
+  }
   window.addEventListener("flutterInAppWebViewPlatformReady", sendReady, { once: true });
   sendReady();
 }

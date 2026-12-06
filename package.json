@@ -12,10 +12,14 @@
     "sync:catalog": "node scripts/sync-catalog.mjs",
     "typecheck": "pnpm -r typecheck",
     "deploy:web": "node scripts/deploy-web.mjs",
-    "deploy:functions": "pnpm exec firebase deploy --only functions,firestore,storage --project"
+    "deploy:functions": "pnpm exec firebase deploy --only functions,firestore,storage --project",
+    "tauri": "tauri",
+    "build:tauri": "node scripts/build-tauri.mjs"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0",
     "firebase-tools": "^15.34.1",
     "vercel": "^65.5.0"
-  }
+  },
+  "version": "0.1.0"
 }

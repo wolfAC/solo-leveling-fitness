@@ -12,3 +12,9 @@ node_modules/
 
 # MediaPipe pose files (scripts/pose-assets.mjs)
 web/public/mediapipe/
+
+# Tauri shell (docs/TAURI.md)
+src-tauri/target/
+src-tauri/gen/android/keystore.properties
+src-tauri/gen/android/*.keystore
+*.keystore

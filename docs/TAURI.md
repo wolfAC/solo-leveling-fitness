@@ -1,0 +1,124 @@
+# Tauri 2 plan: Android + iOS
+
+Replace the Flutter WebView shell (`shell/`) with a Tauri 2 shell (`src-tauri/`) for **Android and iOS only**. Desktop is out of scope (decided 2026-12-07). Modelled on `../pulse-app` (`docs/tauri-migration.md`). The Next.js static export (`web/out`) and the Firebase backend do not change.
+
+## Decisions
+
+| Item | Decision |
+| --- | --- |
+| Targets | Android, iOS. No desktop, so no updater plugin, single-instance, loopback OAuth or desktop App Check question. |
+| Identifier | `dev.wolf.solo_leveling_fitness.app` (same as the Flutter prod id). Dev gets a `.dev` suffix. Never reuse `in.byepo.*` values. |
+| Frontend | Bundle `web/out` as `frontendDist` (offline, avoids App Store 4.2). `devUrl` points at `pnpm dev` for `tauri dev`. A web change needs an app release. |
+| Backend | Unchanged. The web app calls Firebase callables directly. |
+| Deep-link scheme | `solo-leveling://` |
+| Flavors | `tauri.dev.conf.json` and `tauri.prod.conf.json`, merged with `--config`. |
+| Distribution (for now) | Android: signed APK on GitHub Releases, with a version check against the releases API (as Pulse does). iOS: TestFlight, then App Store (GitHub cannot distribute iOS builds). |
+| Flutter shell | Kept until Tauri reaches parity on a real Android and iPhone, then deleted. |
+| Branching | Work on `main` only. |
+
+## Layout
+
+```
+src-tauri/
+  Cargo.toml  tauri.conf.json  tauri.dev.conf.json  tauri.prod.conf.json
+  capabilities/default.json
+  src/lib.rs                    plugin registration
+  plugins/                      local mobile plugins (Kotlin + Swift)
+    app-check/  health/  proximity/  apple-signin/  run-tracker/
+  gen/android  gen/apple        generated, committed
+web/src/lib/native/tauri.ts     Tauri adapter for the existing bridge
+scripts/build-tauri.mjs         env check, then `pnpm --filter web build`
+```
+
+## Phases
+
+Each phase ends with something that runs. The next phase does not start until its exit check passes. The riskiest items come first.
+
+### Phase 0: Prerequisites
+- Install full Xcode (not Command Line Tools), run it once, then `sudo xcode-select -s /Applications/Xcode.app`.
+- Install the Android SDK, NDK 28 and JDK 21. Set `ANDROID_HOME`, `NDK_HOME` and `JAVA_HOME`.
+- `rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android aarch64-apple-ios aarch64-apple-ios-sim`.
+- `brew install cocoapods`. Have an Apple Developer account and Team ID, and a Google Play Console account ready.
+- You need a real Android phone and a real iPhone. Camera, sensors, health and background location cannot be tested on simulators.
+
+**Exit:** `pnpm dlx @tauri-apps/cli info` shows no missing items for Android and iOS.
+
+### Phase 1: Feasibility spike (2 days, throwaway branch not needed, just do not merge `gen/` until it passes)
+Prove the riskiest assumptions before committing to the migration.
+- Add `@tauri-apps/cli` and `@tauri-apps/api` with `pnpm add -D`. Run `pnpm tauri init`, then `tauri android init` and `tauri ios init`.
+- Point `frontendDist` at `../web/out`.
+- On one Android phone and one iPhone, check:
+  1. the home screen renders, and navigation works across the static routes;
+  2. the three.js avatar runs at an acceptable frame rate;
+  3. the MediaPipe wasm model loads and the camera works in `getUserMedia`;
+  4. IndexedDB persists across restarts;
+  5. Firebase Auth with an emulator or dev session works.
+- Write one small local plugin (the `health` plugin on Android, Health Connect step count) to measure the real cost of custom native code.
+
+**Exit:** all five checks pass and the plugin returns real steps. **If camera or MediaPipe fails in either webview, stop and revisit Flutter.** That is the go/no-go for the whole migration.
+
+### Phase 2: Shell, config and bridge adapter
+- Finalise `tauri.conf.json`: identifier, product name, window, `frontendDist`, `devUrl`, `beforeBuildCommand: pnpm --filter web build`.
+- CSP: `connect-src` for `*.googleapis.com`, `*.cloudfunctions.net`, `*.run.app`, `*.firebaseio.com`, Firebase Auth and Installations hosts; `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'` (Next export and MediaPipe wasm, with `dangerousDisableAssetCspModification: ["script-src"]` as in Pulse); `worker-src 'self' blob:`; `frame-src` for Google sign-in.
+- Add `web/src/lib/native/tauri.ts`. `isNative()` returns true when `window.__TAURI_INTERNALS__` exists. `send`, `request` and `on` route to Tauri `invoke` and `listen`. Event names stay (`HAPTIC`, `LOCATION_ONCE`, `RUN_TRACK_*`, ...), so `capabilities.ts` and the screens are untouched.
+- `scripts/build-tauri.mjs`: fail the build if the Firebase `NEXT_PUBLIC_*` values are missing (Pulse lesson: otherwise the app boots into `auth/invalid-api-key`). Inline only `NEXT_PUBLIC_*`.
+- Icons from the existing launcher art with `pnpm tauri icon`. Splash and status bar use `#05070D`.
+- Dev and prod config files with the `.dev` suffix.
+
+**Exit:** a debug build on both devices renders the game in dev and prod configs. Typecheck and the mocha suite pass. A bridge test with a stubbed `__TAURI_INTERNALS__` passes.
+
+### Phase 3: Sign-in and App Check
+| | Android | iOS |
+| --- | --- | --- |
+| Google sign-in | Credential Manager via a local Kotlin plugin (or a community plugin), then `AUTH_GOOGLE_RESULT {idToken}` | Google iOS OAuth client with the reversed client-id scheme, PKCE, deep link |
+| Apple sign-in | not shown | Swift plugin over `ASAuthorizationController` with a hashed nonce, feeding `AUTH_APPLE_REQUEST` (off by default, as today) |
+| App Check | Play Integrity provider | App Attest provider |
+
+The web side keeps the existing `AUTH_*` and `APP_CHECK_TOKEN_*` contracts, so the Firebase code does not change.
+
+**Exit on both devices:** sign in, finish a quest with App Check enforced, delete a test account.
+
+### Phase 4: Native capabilities (parity with `shell/lib/core/native/`)
+Port one at a time, each with its own device check.
+1. Haptics: `tauri-plugin-haptics` (the iOS WebView ignores `navigator.vibrate`).
+2. Notifications: `tauri-plugin-notification` for `SCHEDULE_NOTIFICATION` and `CANCEL_NOTIFICATION`, including the quest and penalty warnings and the Android 13 permission prompt.
+3. Lifecycle: `APP_LIFECYCLE_CHANGED` from Tauri app events.
+4. Location: `tauri-plugin-geolocation` for `LOCATION_ONCE`.
+5. Run tracking: local plugin. Android foreground service, iOS background location, emitting `RUN_TRACK_TICK` and `RUN_TRACK_RESULT`. **The hardest item.**
+6. Steps and body data: HealthKit and Health Connect (Phase 1 plugin, extended).
+7. Proximity rep counting: local plugin for `PROXIMITY_COUNT_*`.
+8. Camera permissions: `NSCameraUsageDescription`, Android `CAMERA`, WebView permission grant.
+
+**Exit:** each item verified on a real device, including a 20-minute locked-screen run that keeps tracking and a penalty warning that fires while the app is closed.
+
+### Phase 5: Mobile project hardening
+- Commit `gen/android` and `gen/apple`. Move Kotlin sources under `dev/wolf/solo_leveling_fitness/app`.
+- Android: minSdk 24, `keystore.properties` (gitignored; **one key for every release of this id**), adaptive icon, Play Integrity setup.
+- iOS: Team ID in `bundle.iOS.developmentTeam`, capabilities Sign in with Apple, App Attest, HealthKit and Background Modes (location). Add the Google reversed client id URL scheme.
+- Safe areas, notch, keyboard resize, orientation lock, back button on Android.
+
+**Exit:** release-signed APK and an iOS archive both install and pass the full loop.
+
+### Phase 6: CI and releases
+- `.github/workflows/release-tauri.yml` (adapted from Pulse): on `v*` tags, build a signed Android APK/AAB and attach to a draft GitHub release. The workflow fails if the tag and `tauri.conf.json` versions differ.
+- Secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `SL_ENV_PROD` (the `NEXT_PUBLIC_*` lines only).
+- Android in-app update check against the GitHub releases API, opening the APK asset.
+- iOS: archive and upload to TestFlight (macOS runner or local `xcodebuild`).
+- Note: a GitHub APK and a Play Store install of the same id have different signatures and cannot update each other. Pick one channel per device.
+
+**Exit:** tag `v0.1.0` produces a draft release with an installable APK, and a TestFlight build is available.
+
+### Phase 7: Testing and cutover
+- Manual matrix on one Android and one iPhone: launch, sign in, quest, run, steps, notifications, camera rep counting, delete account.
+- Run the existing mocha and Cypress suites plus the bridge test.
+- Staged rollout: internal testers, then Play internal and TestFlight tracks, then public.
+- When parity is confirmed on real devices: delete `shell/` and `shell.json`, and update `README.md`, `docs/PLAN.md` and `docs/LAUNCH.md` (this removes the Flutter flavor setup there).
+
+## Risks
+
+1. **Camera and MediaPipe in mobile webviews:** the go/no-go in Phase 1.
+2. **Background run tracking and scheduled notifications:** weaker in Tauri mobile than in Flutter. Phase 4 items 2 and 5 decide whether the migration holds.
+3. **Custom plugin work:** health, proximity, App Check, Apple sign-in and run tracking are real Kotlin and Swift. Budget more than any other phase.
+4. **Bundled frontend** ties web fixes to app releases.
+5. **Store policy:** trademark (5.2.1), Sign in with Apple (4.8), health data privacy labels. See `docs/LAUNCH.md`.
+6. **A webview has no remote debugging on iOS without Safari Web Inspector:** budget time for device debugging.
