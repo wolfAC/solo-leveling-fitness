@@ -13,7 +13,8 @@ pub fn run() {
     #[cfg(mobile)]
     let builder = builder
         .plugin(tauri_plugin_haptics::init())
-        .plugin(tauri_plugin_geolocation::init());
+        .plugin(tauri_plugin_geolocation::init())
+        .plugin(tauri_plugin_native_auth::init());
 
     builder
         .run(tauri::generate_context!())

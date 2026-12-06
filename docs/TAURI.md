@@ -68,6 +68,18 @@ Prove the riskiest assumptions before committing to the migration.
 **Exit:** a debug build on both devices renders the game in dev and prod configs. Typecheck and the mocha suite pass. A bridge test with a stubbed `__TAURI_INTERNALS__` passes.
 
 ### Phase 3: Sign-in and App Check
+
+**Status (2026-12-07): Android code done and running on a Poco; iOS and the console steps are open.**
+- Local plugin `src-tauri/plugins/native-auth` (Rust + Kotlin): `google_sign_in` (Credential Manager), `sign_out`, `app_check_token` (Play Integrity, debug provider in debuggable builds). Handlers are in `web/src/lib/native/tauri.ts`.
+- Verified on device: the `appCheckToken` command reaches Kotlin, Firebase starts from the public ids the web app sends, and the debug provider prints its debug secret to logcat.
+- **You still need to do:**
+  1. Register the App Check debug secret (`adb logcat | grep "debug secret"`) under App Check -> Apps -> Manage debug tokens, for each Firebase project.
+  2. Enable Google sign-in in Firebase Authentication and put the OAuth **web client ID** in `web/.env.dev` and `web/.env.prod` as `NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID`. Without it the app says Google sign-in is not configured.
+  3. Add the signing key's SHA-1 to the Firebase Android app (debug: `keytool -list -v -keystore ~/.android/debug.keystore -storepass android`).
+  4. Register the Play Integrity provider in App Check before a release build.
+- iOS (Google sign-in, Sign in with Apple, App Attest) needs Xcode; `AUTH_APPLE_REQUEST` answers "not available on this device" until then.
+- The Android identifier is written with hyphens (`dev.wolf.solo-leveling-fitness.app`) because Tauri rejects underscores; the Android applicationId still comes out as `dev.wolf.solo_leveling_fitness.app`.
+
 | | Android | iOS |
 | --- | --- | --- |
 | Google sign-in | Credential Manager via a local Kotlin plugin (or a community plugin), then `AUTH_GOOGLE_RESULT {idToken}` | Google iOS OAuth client with the reversed client-id scheme, PKCE, deep link |

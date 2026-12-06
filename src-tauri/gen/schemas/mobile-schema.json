@@ -2643,6 +2643,48 @@
           "markdownDescription": "Denies the vibrate command without any pre-configured scope."
         },
         {
+          "description": "Allows native Google sign-in, sign-out and App Check tokens.\n#### This default permission set includes:\n\n- `allow-google-sign-in`\n- `allow-sign-out`\n- `allow-app-check-token`",
+          "type": "string",
+          "const": "native-auth:default",
+          "markdownDescription": "Allows native Google sign-in, sign-out and App Check tokens.\n#### This default permission set includes:\n\n- `allow-google-sign-in`\n- `allow-sign-out`\n- `allow-app-check-token`"
+        },
+        {
+          "description": "Enables the app_check_token command without any pre-configured scope.",
+          "type": "string",
+          "const": "native-auth:allow-app-check-token",
+          "markdownDescription": "Enables the app_check_token command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the google_sign_in command without any pre-configured scope.",
+          "type": "string",
+          "const": "native-auth:allow-google-sign-in",
+          "markdownDescription": "Enables the google_sign_in command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the sign_out command without any pre-configured scope.",
+          "type": "string",
+          "const": "native-auth:allow-sign-out",
+          "markdownDescription": "Enables the sign_out command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the app_check_token command without any pre-configured scope.",
+          "type": "string",
+          "const": "native-auth:deny-app-check-token",
+          "markdownDescription": "Denies the app_check_token command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the google_sign_in command without any pre-configured scope.",
+          "type": "string",
+          "const": "native-auth:deny-google-sign-in",
+          "markdownDescription": "Denies the google_sign_in command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the sign_out command without any pre-configured scope.",
+          "type": "string",
+          "const": "native-auth:deny-sign-out",
+          "markdownDescription": "Denies the sign_out command without any pre-configured scope."
+        },
+        {
           "description": "This permission set configures which\nnotification features are by default exposed.\n\n#### Granted Permissions\n\nIt allows all notification related features.\n\n\n#### This default permission set includes:\n\n- `allow-is-permission-granted`\n- `allow-request-permission`\n- `allow-notify`\n- `allow-register-action-types`\n- `allow-register-listener`\n- `allow-remove-listener`\n- `allow-cancel`\n- `allow-get-pending`\n- `allow-remove-active`\n- `allow-get-active`\n- `allow-check-permissions`\n- `allow-show`\n- `allow-batch`\n- `allow-list-channels`\n- `allow-delete-channel`\n- `allow-create-channel`\n- `allow-permission-state`",
           "type": "string",
           "const": "notification:default",

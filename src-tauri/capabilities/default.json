@@ -10,6 +10,7 @@
     "notification:default",
     "deep-link:default",
     "haptics:default",
-    "geolocation:default"
+    "geolocation:default",
+    "native-auth:default"
   ]
 }

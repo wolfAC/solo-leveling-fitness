@@ -1,0 +1,3 @@
+[default]
+description = "Allows native Google sign-in, sign-out and App Check tokens."
+permissions = ["allow-google-sign-in", "allow-sign-out", "allow-app-check-token"]

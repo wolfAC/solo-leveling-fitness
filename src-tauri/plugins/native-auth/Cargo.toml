@@ -1,0 +1,15 @@
+[package]
+name = "tauri-plugin-native-auth"
+version = "0.1.0"
+description = "Native Google sign-in and Firebase App Check for Solo Leveling Arise"
+edition = "2021"
+rust-version = "1.77"
+links = "tauri-plugin-native-auth"
+
+[dependencies]
+tauri = { version = "2", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[build-dependencies]
+tauri-plugin = { version = "2", features = ["build"] }

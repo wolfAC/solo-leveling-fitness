@@ -48,5 +48,12 @@ if (missing.length > 0) {
   process.exit(1);
 }
 
+if (!env.NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID) {
+  console.warn(
+    `${envFile} has no NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID: Google sign-in will say it is not configured. ` +
+      "It is the OAuth web client ID from Firebase Authentication -> Sign-in method -> Google.",
+  );
+}
+
 console.log(`Bundling web/out for the ${target} project (${env.NEXT_PUBLIC_FIREBASE_PROJECT_ID}).`);
 execFileSync("pnpm", ["--filter", "web", "build"], { stdio: "inherit", cwd: root, env });
