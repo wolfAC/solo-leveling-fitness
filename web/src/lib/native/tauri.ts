@@ -42,6 +42,7 @@ const defaultPlugins = {
   notification: () => import("@tauri-apps/plugin-notification"),
   geolocation: () => import("@tauri-apps/plugin-geolocation"),
   events: () => import("@tauri-apps/api/event"),
+  core: () => import("@tauri-apps/api/core"),
 };
 let plugins: typeof defaultPlugins = { ...defaultPlugins };
 
@@ -141,13 +142,21 @@ const handlers: Record<string, Handler> = {
     return { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy };
   },
 
-  // --- GPS runs (foreground only until the run-tracker plugin exists) ---
+  // --- GPS runs ---
+  // The run-tracker plugin (Android foreground service) tracks with the screen
+  // locked and counts mocked locations, so its runs are verified ("shell").
+  // Where it is missing (iOS for now) the page tracks in the foreground and the
+  // run is reported as unverified.
 
   RUN_TRACK_START: async (_p, reply) => {
     await stopTracking();
     const geo = await plugins.geolocation();
     if (!(await ensureLocation(geo))) return;
-    const run: Run = { points: [], distanceM: 0, startedAt: Date.now(), watchId: null, ticker: null, wakeLock: null };
+    if (await startNativeRun(reply)) {
+      track = { native: true, points: [], distanceM: 0, startedAt: Date.now(), watchId: null, ticker: null, wakeLock: null };
+      return;
+    }
+    const run: Run = { native: false, points: [], distanceM: 0, startedAt: Date.now(), watchId: null, ticker: null, wakeLock: null };
     track = run;
     void navigator.wakeLock?.request("screen").then((l) => (run.wakeLock = l)).catch(() => {});
     run.watchId = await geo.watchPosition({ enableHighAccuracy: true, timeout: 10_000, maximumAge: 0 }, (pos) => {
@@ -165,9 +174,19 @@ const handlers: Record<string, Handler> = {
 
   RUN_TRACK_STOP: async () => {
     const run = track;
-    const points = run?.points ?? [];
     const startedAt = run?.startedAt;
-    await stopTracking();
+    let points = run?.points ?? [];
+    let mockedCount = 0;
+    let verified = false;
+    if (run?.native) {
+      track = null;
+      const r = (await invoke("plugin:run-tracker|stop")) as Payload;
+      points = Array.isArray(r?.points) ? (r.points as Run["points"]) : [];
+      mockedCount = Number(r?.mockedCount) || 0;
+      verified = true;
+    } else {
+      await stopTracking();
+    }
     let steps: number | null = null;
     if (startedAt !== undefined) {
       // Optional: without the health plugin the server skips the steps check.
@@ -178,10 +197,8 @@ const handlers: Record<string, Handler> = {
         steps = null;
       }
     }
-    // Foreground tracking cannot see mocked locations, so it does not claim
-    // "shell" (verified GPS). The run-tracker plugin reports the mocked count
-    // and tracks in the background; it will replace this with source "shell".
-    return { points, steps, mockedCount: 0, source: "browser" };
+    // No `source` for a verified run: the web app then reports "shell", like the Flutter shell.
+    return verified ? { points, steps, mockedCount } : { points, steps, mockedCount: 0, source: "browser" };
   },
 
   // --- Proximity push-ups (needs the proximity plugin) ---
@@ -257,6 +274,8 @@ async function ensureLocation(geo: Awaited<ReturnType<typeof plugins.geolocation
 }
 
 interface Run {
+  /** True when the run-tracker plugin holds the points; false for foreground tracking. */
+  native: boolean;
   points: { lat: number; lng: number; t: number; acc: number }[];
   distanceM: number;
   startedAt: number;
@@ -278,10 +297,27 @@ function onFix(run: Run, pos: { timestamp: number; coords: { latitude: number; l
   run.points.push(p);
 }
 
+/** Starts the run-tracker plugin; false when it is not available on this device. */
+async function startNativeRun(reply: Reply): Promise<boolean> {
+  try {
+    const { Channel } = await plugins.core();
+    const channel = new Channel<Payload>();
+    channel.onmessage = (tick) => reply("RUN_TRACK_TICK", tick);
+    await invoke("plugin:run-tracker|start", { channel });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function stopTracking(): Promise<void> {
   const run = track;
   track = null;
   if (!run) return;
+  if (run.native) {
+    await invoke("plugin:run-tracker|stop").catch(() => {});
+    return;
+  }
   if (run.ticker) clearInterval(run.ticker);
   void run.wakeLock?.release().catch(() => {});
   if (run.watchId !== null) {
@@ -333,7 +369,8 @@ export function startTauriLifecycle(reply: Reply): void {
 export const __test = {
   handlers,
   setPlugins(p: Partial<typeof defaultPlugins> | null) {
-    plugins = { ...defaultPlugins, ...(p ?? {}) };
+    // Merges, so a test can fake one module at a time; null restores them all.
+    plugins = p ? { ...plugins, ...p } : { ...defaultPlugins };
     questChannel = null;
   },
   setSleep(fn: ((ms: number) => Promise<void>) | null) {

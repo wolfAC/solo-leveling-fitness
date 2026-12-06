@@ -3230,6 +3230,7 @@ dependencies = [
  "tauri-plugin-native-auth",
  "tauri-plugin-notification",
  "tauri-plugin-opener",
+ "tauri-plugin-run-tracker",
 ]
 
 [[package]]
@@ -3661,6 +3662,15 @@ dependencies = [
  "url",
  "windows",
  "zbus 5.19.0",
+]
+
+[[package]]
+name = "tauri-plugin-run-tracker"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "tauri",
+ "tauri-plugin",
 ]
 
 [[package]]

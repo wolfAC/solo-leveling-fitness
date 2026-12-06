@@ -277,10 +277,16 @@ describe("tauri bridge", () => {
       expect(sent[0].payload.error).to.equal("Location permission is off.");
     });
 
+    /** invoke() stub: the run-tracker plugin is missing, everything else answers with `answer`. */
+    const withoutRunTracker = (answer: unknown) => async (command: string) => {
+      if (command.startsWith("plugin:run-tracker")) throw new Error("plugin not found");
+      return answer;
+    };
+
     it("records a run and returns it as an unverified (browser) track", async () => {
       let feed: (p: unknown) => void = () => {};
       const log = geoPlugin({ granted: true, onWatch: (cb) => (feed = cb) });
-      __test.setInvoke(async () => ({ steps: 4321 }));
+      __test.setInvoke(withoutRunTracker({ steps: 4321 }));
       const { sent, reply } = collect();
       tauriPost("RUN_TRACK_START", {}, reply);
       await wait(5);
@@ -320,6 +326,102 @@ describe("tauri bridge", () => {
       tauriPost("RUN_TRACK_STOP", { requestId: "r3" }, reply);
       await wait(5);
       expect(sent[0].payload).to.deep.equal({ points: [], steps: null, mockedCount: 0, source: "browser", requestId: "r3" });
+    });
+
+    describe("run-tracker plugin", () => {
+      class FakeChannel {
+        static last: FakeChannel | null = null;
+        onmessage: (m: Record<string, unknown>) => void = () => {};
+        constructor() {
+          FakeChannel.last = this;
+        }
+      }
+      const fakeCore = () => __test.setPlugins({ core: fake({ Channel: FakeChannel }) as never });
+
+      function nativeInvoke(stopResult: Record<string, unknown>, calls: string[] = []) {
+        return async (command: string, args?: Record<string, unknown>) => {
+          calls.push(command);
+          if (command === "plugin:run-tracker|start") return args?.channel === FakeChannel.last ? null : null;
+          if (command === "plugin:run-tracker|stop") return stopResult;
+          if (command === "plugin:health|steps_in_interval") return { steps: 900 };
+          return null;
+        };
+      }
+
+      it("starts the plugin, relays its ticks and returns a verified (shell) track", async () => {
+        geoPlugin({ granted: true });
+        fakeCore();
+        const calls: string[] = [];
+        const points = [{ lat: 1, lng: 2, t: 3, acc: 4 }];
+        __test.setInvoke(nativeInvoke({ points, mockedCount: 0, distanceM: 10 }, calls));
+        const { sent, reply } = collect();
+        tauriPost("RUN_TRACK_START", {}, reply);
+        await wait(5);
+        expect(calls).to.include("plugin:run-tracker|start");
+        FakeChannel.last!.onmessage({ distanceM: 120, elapsedSec: 40, paceSecPerKm: 333 });
+        expect(sent[0]).to.deep.equal({
+          eventType: "RUN_TRACK_TICK",
+          payload: { distanceM: 120, elapsedSec: 40, paceSecPerKm: 333 },
+        });
+        tauriPost("RUN_TRACK_STOP", { requestId: "n1" }, reply);
+        await wait(5);
+        const result = sent.find((e) => e.eventType === "RUN_TRACK_RESULT")!;
+        expect(result.payload).to.deep.equal({ points, steps: 900, mockedCount: 0, requestId: "n1" });
+        expect(result.payload).to.not.have.property("source");
+      });
+
+      it("passes the plugin's mocked-location count to the server", async () => {
+        geoPlugin({ granted: true });
+        fakeCore();
+        __test.setInvoke(nativeInvoke({ points: [], mockedCount: 3, distanceM: 0 }));
+        const { sent, reply } = collect();
+        tauriPost("RUN_TRACK_START", {}, reply);
+        await wait(5);
+        tauriPost("RUN_TRACK_STOP", { requestId: "n2" }, reply);
+        await wait(5);
+        expect(sent.find((e) => e.eventType === "RUN_TRACK_RESULT")!.payload.mockedCount).to.equal(3);
+      });
+
+      it("does not start the plugin without location permission", async () => {
+        geoPlugin({ granted: false });
+        fakeCore();
+        const calls: string[] = [];
+        __test.setInvoke(nativeInvoke({}, calls));
+        tauriPost("RUN_TRACK_START", {}, collect().reply);
+        await wait(5);
+        expect(calls).to.not.include("plugin:run-tracker|start");
+      });
+
+      it("falls back to foreground tracking when the plugin cannot start", async () => {
+        let watching = false;
+        geoPlugin({ granted: true, onWatch: () => (watching = true) });
+        fakeCore();
+        __test.setInvoke(async (command) => {
+          if (command === "plugin:run-tracker|start") throw "Background run tracking is not available on this device.";
+          throw new Error("n/a");
+        });
+        const { sent, reply } = collect();
+        tauriPost("RUN_TRACK_START", {}, reply);
+        await wait(5);
+        expect(watching).to.equal(true);
+        tauriPost("RUN_TRACK_STOP", { requestId: "n3" }, reply);
+        await wait(5);
+        expect(sent.find((e) => e.eventType === "RUN_TRACK_RESULT")!.payload.source).to.equal("browser");
+      });
+
+      it("stops the plugin when a new run replaces an old one", async () => {
+        geoPlugin({ granted: true });
+        fakeCore();
+        const calls: string[] = [];
+        __test.setInvoke(nativeInvoke({ points: [], mockedCount: 0 }, calls));
+        const { reply } = collect();
+        tauriPost("RUN_TRACK_START", {}, reply);
+        await wait(5);
+        tauriPost("RUN_TRACK_START", {}, reply);
+        await wait(5);
+        expect(calls.filter((c) => c === "plugin:run-tracker|stop")).to.have.length(1);
+        expect(calls.filter((c) => c === "plugin:run-tracker|start")).to.have.length(2);
+      });
     });
 
     it("relays proximity reps from the plugin and stops listening", async () => {
