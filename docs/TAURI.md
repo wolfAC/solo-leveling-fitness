@@ -11,7 +11,7 @@ Replace the Flutter WebView shell (`shell/`) with a Tauri 2 shell (`src-tauri/`)
 | Frontend | Bundle `web/out` as `frontendDist` (offline, avoids App Store 4.2). `devUrl` points at `pnpm dev` for `tauri dev`. A web change needs an app release. |
 | Backend | Unchanged. The web app calls Firebase callables directly. |
 | Deep-link scheme | `solo-leveling://` |
-| Flavors | `tauri.dev.conf.json` and `tauri.prod.conf.json`, merged with `--config`. |
+| Flavors | One environment: the `sl-arise-dev` Firebase project (the prod project was deleted 2026-12-08). `tauri.dev.conf.json` is kept for a future second flavor. |
 | Distribution (for now) | Android: signed APK on GitHub Releases, with a version check against the releases API (as Pulse does). iOS: TestFlight, then App Store (GitHub cannot distribute iOS builds). |
 | Flutter shell | Kept until Tauri reaches parity on a real Android and iPhone, then deleted. |
 | Branching | Work on `main` only. |
@@ -20,7 +20,7 @@ Replace the Flutter WebView shell (`shell/`) with a Tauri 2 shell (`src-tauri/`)
 
 ```
 src-tauri/
-  Cargo.toml  tauri.conf.json  tauri.dev.conf.json  tauri.prod.conf.json
+  Cargo.toml  tauri.conf.json  tauri.dev.conf.json
   capabilities/default.json
   src/lib.rs                    plugin registration
   plugins/                      local mobile plugins (Kotlin + Swift)
@@ -74,7 +74,7 @@ Prove the riskiest assumptions before committing to the migration.
 - Verified on device: the `appCheckToken` command reaches Kotlin, Firebase starts from the public ids the web app sends, and the debug provider prints its debug secret to logcat.
 - **You still need to do:**
   1. Register the App Check debug secret (`adb logcat | grep "debug secret"`) under App Check -> Apps -> Manage debug tokens, for each Firebase project.
-  2. Enable Google sign-in in Firebase Authentication and put the OAuth **web client ID** in `web/.env.dev` and `web/.env.prod` as `NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID`. Without it the app says Google sign-in is not configured.
+  2. Enable Google sign-in in Firebase Authentication and put the OAuth **web client ID** in `web/.env.dev` as `NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID`. Without it the app says Google sign-in is not configured.
   3. Add the signing key's SHA-1 to the Firebase Android app (debug: `keytool -list -v -keystore ~/.android/debug.keystore -storepass android`).
   4. Register the Play Integrity provider in App Check before a release build.
 - iOS (Google sign-in, Sign in with Apple, App Attest) needs Xcode; `AUTH_APPLE_REQUEST` answers "not available on this device" until then.
@@ -131,7 +131,7 @@ Port one at a time, each with its own device check.
 **Status (2026-12-07): workflow and release signing written; the workflow has not run.** Only the YAML was parsed and the Gradle change built a debug APK.
 - `.github/workflows/release-tauri.yml`: on a `v*` tag, checks that the tag matches `src-tauri/tauri.conf.json` and `package.json`, builds a signed release APK (`aarch64`), refuses an unsigned one, and creates a **draft** release with the APK attached. Publish the draft to roll out.
 - `src-tauri/gen/android/app/build.gradle.kts` reads `gen/android/keystore.properties` (gitignored) for release signing.
-- Repository secrets to add: `SL_ENV_PROD` (the `NEXT_PUBLIC_*` lines of `web/.env.prod`, including `NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID`), `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`. **Make a new release keystore for this app and back it up; every later release must use the same one.** Do not reuse Pulse's or any other project's keystore.
+- Repository secrets to add: `SL_ENV_DEV` (the `NEXT_PUBLIC_*` lines of `web/.env.dev`, including `NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID`), `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`. **Make a new release keystore for this app and back it up; every later release must use the same one.** Do not reuse Pulse's or any other project's keystore.
 - Not done: the in-app Android update check (it needs to know whether `wolfAC/solo-leveling-fitness` releases are public), and the iOS archive and TestFlight upload (needs Xcode).
 - The release build also needs the Play Integrity provider registered in App Check, and the release signing SHA-1 added to the Firebase Android app, or sign-in and App Check fail on release builds.
 
@@ -157,3 +157,16 @@ Port one at a time, each with its own device check.
 4. **Bundled frontend** ties web fixes to app releases.
 5. **Store policy:** trademark (5.2.1), Sign in with Apple (4.8), health data privacy labels. See `docs/LAUNCH.md`.
 6. **A webview has no remote debugging on iOS without Safari Web Inspector:** budget time for device debugging.
+
+
+## Running the phone build against the local emulators
+
+Use this while `sl-arise-dev` has no deployed functions (it needs the Blaze plan).
+
+1. `pnpm emulators:phone` starts Auth, Firestore, Functions and Storage on shifted ports (19099, 18080, 15001, 19199, via `firebase.phone.json`) so they do not clash with another project's emulator on 8080.
+2. `web/.env.emulator` (git-ignored) holds the emulator web config plus `NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID` of `sl-arise-dev`, so Google sign-in can still mint a token; the Auth emulator accepts it.
+3. Build and install: `SL_ENV=emulator pnpm tauri android build --debug --apk --target aarch64 --config src-tauri/tauri.emulator.conf.json`. The extra config only adds the loopback emulator hosts to the CSP.
+4. Forward the phone's ports to the Mac every time the phone reconnects:
+   `adb reverse tcp:9099 tcp:19099 && adb reverse tcp:8080 tcp:18080 && adb reverse tcp:5001 tcp:15001 && adb reverse tcp:9199 tcp:19199`
+
+Emulator data is lost when the emulators stop. Do not ship this build.

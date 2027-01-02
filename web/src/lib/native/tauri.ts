@@ -49,19 +49,13 @@ let plugins: typeof defaultPlugins = { ...defaultPlugins };
 const realSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 let sleep = realSleep;
 
-/** The Android app's public Firebase ids, from shell/lib/core/config/firebase_values.dart. Not secrets. */
+/** The Android app's public Firebase ids, for the dev app (dev.wolf.solo_leveling_fitness.app, registered in Firebase). Not secrets. */
 const FIREBASE_ANDROID: Record<string, Payload> = {
   "sl-arise-dev": {
     apiKey: "AIzaSyAA78Mqoh_eLwzJTWzycreOozMHSW_EkPM",
-    appId: "1:834830131758:android:663eb0d1fa06b4078f35bf",
+    appId: "1:834830131758:android:14ec83a65f3f12048f35bf",
     projectId: "sl-arise-dev",
     messagingSenderId: "834830131758",
-  },
-  "sl-arise-prod": {
-    apiKey: "AIzaSyDuCL7P2Aash0Npdby2QGmQt2IHa4vzbe4",
-    appId: "1:241367230542:android:872ac92f47d8e95860fb1f",
-    projectId: "sl-arise-prod",
-    messagingSenderId: "241367230542",
   },
 };
 

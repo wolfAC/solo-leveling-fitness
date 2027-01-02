@@ -1,7 +1,6 @@
 {
   "projects": {
     "default": "demo-solo-leveling",
-    "dev": "sl-arise-dev",
-    "prod": "sl-arise-prod"
+    "dev": "sl-arise-dev"
   }
 }

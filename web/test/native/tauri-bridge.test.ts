@@ -119,7 +119,7 @@ describe("tauri bridge", () => {
     });
 
     it("rejects an App Check token that is not a token", async () => {
-      process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID = "sl-arise-prod";
+      process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID = "sl-arise-dev";
       __test.setInvoke(async () => ({ token: 5 }));
       const { sent, reply } = collect();
       tauriPost("APP_CHECK_TOKEN_REQUEST", { requestId: "c2" }, reply);

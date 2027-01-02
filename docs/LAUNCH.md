@@ -49,7 +49,7 @@ Decide one of:
 
 ## 4. iOS setup (needs the Apple developer account)
 
-- [ ] Register the bundle ID `io.github.wolfac.sololeveling`. Turn on **Sign in with Apple** and **App Attest**.
+- [ ] Register the bundle ID `dev.wolf.solo_leveling_fitness.app`. Turn on **Sign in with Apple** and **App Attest**.
 - [ ] In Xcode (`shell/ios/Runner.xcworkspace`) → Signing & Capabilities, add:
   - Sign in with Apple
   - App Attest

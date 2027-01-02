@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Solo Leveling Arise",
+  "productName": "Arise",
   "version": "0.1.0",
   "identifier": "dev.wolf.solo-leveling-fitness.app",
   "build": {
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Solo Leveling Arise",
+        "title": "Arise",
         "width": 420,
         "height": 860
       }

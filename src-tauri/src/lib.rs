@@ -19,5 +19,5 @@ pub fn run() {
 
     builder
         .run(tauri::generate_context!())
-        .expect("error while running Solo Leveling Arise");
+        .expect("error while running Arise");
 }

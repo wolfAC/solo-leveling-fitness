@@ -1,5 +1,5 @@
 // Builds the static site for one Firebase project and uploads it to Vercel
-// (docs/PLAN.md → Decision 6). Usage: pnpm deploy:web dev|prod
+// (docs/PLAN.md → Decision 6). Usage: pnpm deploy:web dev
 //
 // The site is built here with web/.env.<target> and uploaded as plain files,
 // so the Vercel projects need no build step or environment variables. Each
@@ -10,9 +10,9 @@ import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } 
 import { join } from "node:path";
 
 const target = process.argv[2];
-const PROJECTS = { dev: "sl-arise-dev", prod: "sl-arise-prod" };
+const PROJECTS = { dev: "sl-arise-dev" };
 if (!(target in PROJECTS)) {
-  console.error("Usage: pnpm deploy:web dev|prod");
+  console.error("Usage: pnpm deploy:web dev");
   process.exit(1);
 }
 

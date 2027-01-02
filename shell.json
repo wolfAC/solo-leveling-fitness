@@ -1,6 +1,6 @@
 {
   "appName": "Solo Leveling Arise",
-  "applicationId": "io.github.wolfac.sololeveling",
+  "applicationId": "dev.wolf.solo_leveling_fitness.app",
   "packageName": "solo_leveling_shell",
   "webUrl": {
     "prod": "https://sl-arise-prod.vercel.app/",

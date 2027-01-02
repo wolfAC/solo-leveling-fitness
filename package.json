@@ -14,7 +14,8 @@
     "deploy:web": "node scripts/deploy-web.mjs",
     "deploy:functions": "pnpm exec firebase deploy --only functions,firestore,storage --project",
     "tauri": "tauri",
-    "build:tauri": "node scripts/build-tauri.mjs"
+    "build:tauri": "node scripts/build-tauri.mjs",
+    "emulators:phone": "pnpm --filter functions build && pnpm exec firebase emulators:start --config firebase.phone.json --project demo-solo-leveling"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.0",

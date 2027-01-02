@@ -169,7 +169,7 @@ The app is built one phase at a time. **Each phase ends with something that runs
     - Functions: every callable goes through `signedInCall` (`functions/src/lib/callable.ts`): App Check enforced outside the emulator, `maxInstances: 10`, and a per-uid limit of 30 calls a minute (10 for `submit*`). The hourly reset has `maxInstances: 1`.
     - Web: the bridge client (`web/src/lib/native/`) with the handshake, request/reply by `requestId`, native Google sign-in, the App Check custom provider (reCAPTCHA v3 in browsers), shell haptics, and notifications: a quest warning 3 hours before the reset and a penalty warning 30 minutes before it ends.
     - Vercel: `pnpm deploy:web dev|prod` builds with `web/.env.<target>` and uploads `web/out`.
-    - Shell (`shell/`, from `shell.json`, applicationId `io.github.wolfac.sololeveling`): Firebase options per flavor, App Check (debug providers in debug builds; Play Integrity / App Attest in release), `NativeCapabilityHandler`, the lifecycle handler wired in, and the `SoloLevelingShell` user-agent marker. Notifications are inexact, so no exact-alarm permission is needed. The dev APK builds, and 82 Flutter tests pass.
+    - Shell (`shell/`, from `shell.json`, applicationId `dev.wolf.solo_leveling_fitness.app`): Firebase options per flavor, App Check (debug providers in debug builds; Play Integrity / App Attest in release), `NativeCapabilityHandler`, the lifecycle handler wired in, and the `SoloLevelingShell` user-agent marker. Notifications are inexact, so no exact-alarm permission is needed. The dev APK builds, and 82 Flutter tests pass.
     - Firebase: Android and iOS apps registered in both projects; the debug SHA-1 is on the dev Android app.
   - **Waiting on the user:** the Blaze plan (Storage and Functions), Google sign-in enabled (this creates the OAuth client IDs that go into `shell/lib/core/config/firebase_values.dart`), a Vercel login, and a reCAPTCHA v3 key registered in App Check.
   - **Still to build after that:** the iOS setup (reversed client ID URL scheme, App Attest entitlement; needs the Apple developer account), deploying the dev functions and rules, the first Vercel deploy, and the on-phone exit checks.
@@ -486,7 +486,7 @@ The app is built one phase at a time. **Each phase ends with something that runs
 - **Tests:** mocha for functions and Cypress for the web app, matching `pulse-app`'s `cypress` scripts.
 - **Shell:**
   - Write `shell.json`:
-    - `appName` "Solo Leveling: Arise", `applicationId` `io.github.wolfac.sololeveling` (personal, not the Byepo namespace)
+    - `appName` "Solo Leveling: Arise", `applicationId` `dev.wolf.solo_leveling_fitness.app` (personal, not the Byepo namespace)
     - `webUrl` `{prod, dev}` set to the Vercel URLs
     - dark `colors`
   - Run `../flutter-web-shell/create-shell.sh --config shell.json --out shell`.

@@ -67,15 +67,15 @@ jobs:
 
       # NEXT_PUBLIC_* values for the static export: the Firebase web config and
       # NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID. Public by nature, but kept out of the repo.
-      - name: Write the prod build env file
+      - name: Write the build env file
         env:
-          SL_ENV_PROD: ${{ secrets.SL_ENV_PROD }}
+          SL_ENV_DEV: ${{ secrets.SL_ENV_DEV }}
         run: |
-          if [ -z "$SL_ENV_PROD" ]; then
-            echo "::error::SL_ENV_PROD is not set (the NEXT_PUBLIC_* lines of web/.env.prod)."
+          if [ -z "$SL_ENV_DEV" ]; then
+            echo "::error::SL_ENV_DEV is not set (the NEXT_PUBLIC_* lines of web/.env.dev)."
             exit 1
           fi
-          printf '%s\n' "$SL_ENV_PROD" > web/.env.prod
+          printf '%s\n' "$SL_ENV_DEV" > web/.env.dev
 
       - name: Configure release signing
         env:
@@ -97,7 +97,7 @@ jobs:
 
       - name: Build signed APK
         env:
-          SL_ENV: prod
+          SL_ENV: dev
         run: pnpm tauri android build --apk --target aarch64
 
       - name: Create the draft release with the APK
@@ -113,5 +113,5 @@ jobs:
           NAME="SoloLevelingArise_${GITHUB_REF_NAME#v}_android.apk"
           cp "$APK" "$NAME"
           gh release create "$GITHUB_REF_NAME" "$NAME" --draft \
-            --title "Solo Leveling Arise $GITHUB_REF_NAME" \
+            --title "Arise $GITHUB_REF_NAME" \
             --notes "Android APK. Smoke-test it, then publish this draft."

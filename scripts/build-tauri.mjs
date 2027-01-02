@@ -1,5 +1,7 @@
 // Builds the static site that the Tauri shell bundles (frontendDist: ../web/out).
-// Usage: SL_ENV=dev|prod node scripts/build-tauri.mjs   (default: prod)
+// Usage: SL_ENV=dev|emulator node scripts/build-tauri.mjs   (default: dev)
+// `emulator` reads web/.env.emulator and is the only target allowed to use the
+// emulators (a phone reaches them through `adb reverse`, see docs/TAURI.md).
 //
 // Runs as Tauri's beforeBuildCommand, so it takes no arguments. It reads
 // web/.env.<target> the same way scripts/deploy-web.mjs does, and refuses to
@@ -9,9 +11,9 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const target = process.env.SL_ENV ?? "prod";
-if (target !== "dev" && target !== "prod") {
-  console.error(`SL_ENV must be dev or prod, got "${target}".`);
+const target = process.env.SL_ENV ?? "dev";
+if (target !== "dev" && target !== "emulator") {
+  console.error(`SL_ENV must be dev or emulator, got "${target}".`);
   process.exit(1);
 }
 
@@ -31,7 +33,7 @@ for (const line of readFileSync(envFile, "utf8").split("\n")) {
   if (m) env[m[1]] = m[2].replace(/^["']|["']$/g, "");
 }
 
-if (env.NEXT_PUBLIC_USE_EMULATORS === "true") {
+if (target !== "emulator" && env.NEXT_PUBLIC_USE_EMULATORS === "true") {
   console.error(`${envFile} points at the emulators; refusing to bundle it.`);
   process.exit(1);
 }

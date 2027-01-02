@@ -1,7 +1,7 @@
 [package]
 name = "tauri-plugin-run-tracker"
 version = "0.1.0"
-description = "Background GPS run tracking with mock-location detection for Solo Leveling Arise"
+description = "Background GPS run tracking with mock-location detection for Arise"
 edition = "2021"
 rust-version = "1.77"
 links = "tauri-plugin-run-tracker"

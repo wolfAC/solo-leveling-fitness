@@ -29,7 +29,7 @@ pnpm dev                             # http://localhost:3000
 
 ## Cloud
 
-Firebase projects: `sl-arise-dev` and `sl-arise-prod` (aliases `dev` / `prod` in `.firebaserc`; plain commands stay on the emulator project). The web config for each lives in `web/.env.dev` / `web/.env.prod` (git-ignored).
+Firebase project: `sl-arise-dev` (alias `dev` in `.firebaserc`; plain commands stay on the emulator project). Its web config lives in `web/.env.dev` (git-ignored). There is no prod project yet.
 
 - `pnpm deploy:web dev|prod` — build the static site for that project and upload it to Vercel
 - `pnpm deploy:functions dev|prod` — deploy functions, Firestore rules and Storage rules
