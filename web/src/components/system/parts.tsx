@@ -187,7 +187,7 @@ export function ScreenHeader({
   tiles?: { label: string; value: ReactNode; tone?: string }[];
 }) {
   return (
-    <header className="mx-auto w-full max-w-[30rem] pt-[max(0.5rem,env(safe-area-inset-top))] uppercase">
+    <header className="mx-auto w-full max-w-[30rem] pt-[max(0.5rem,calc(env(safe-area-inset-top)+0.5rem))] uppercase">
       <p className="text-[0.65rem] tracking-[0.25em] text-[var(--sys-line-peak)]">{eyebrow}</p>
       <h1 className="mt-0.5 text-2xl font-semibold tracking-wide" style={{ textShadow: "0 0 10px rgb(94 203 250 / 0.35)" }}>
         {title}

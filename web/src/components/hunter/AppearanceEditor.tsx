@@ -1,12 +1,23 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 
 import { APPEARANCE_CATALOG, type Appearance } from "@/lib/avatar";
 
-type Tab = "body" | "hair" | "face" | "eyes" | "skin";
+/** In rail mode each option group is one horizontally scrolling line instead of a grid. */
+const RailContext = createContext(false);
 
-const TABS: { id: Tab; label: string }[] = [
+export type LookTab = "body" | "hair" | "face" | "eyes" | "skin";
+
+const ICON: Record<LookTab, string> = {
+  body: "M12 3a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM7 10.5h10M12 10v5.5M12 15.5l-3 5.5M12 15.5l3 5.5M7 10.5l-1.5 5M17 10.5l1.5 5",
+  hair: "M5 15C4 7 8 4 12 4s8 3 7 11M5 15c2-4 4-6 7-6s5 2 7 6M8 15v5M16 15v5",
+  face: "M12 3.5a7.5 8.5 0 1 1 0 17 7.5 8.5 0 0 1 0-17zM8 16c1.2 2.4 6.8 2.4 8 0M9.5 10.5v1M14.5 10.5v1",
+  eyes: "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6z",
+  skin: "M12 3c3 4.5 6 7.5 6 11a6 6 0 0 1-12 0c0-3.5 3-6.5 6-11z",
+};
+
+export const LOOK_TABS: { id: LookTab; label: string }[] = [
   { id: "body", label: "Body" },
   { id: "hair", label: "Hair" },
   { id: "face", label: "Face" },
@@ -14,46 +25,60 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "skin", label: "Skin" },
 ];
 
+/** The category tabs as a segmented bar with icons; the Appearance page pins it under the preview. */
+export function LookTabs({ tab, onTab }: { tab: LookTab; onTab: (tab: LookTab) => void }) {
+  return (
+    <div role="tablist" aria-label="Appearance" className="grid grid-cols-5 border border-[var(--bar-rim)]/60 bg-[#081428] p-0.5">
+      {LOOK_TABS.map((t) => (
+        <button
+          key={t.id}
+          type="button"
+          role="tab"
+          id={`look-tab-${t.id}`}
+          aria-selected={tab === t.id}
+          aria-controls={`look-panel-${t.id}`}
+          onClick={() => onTab(t.id)}
+          className={`flex min-h-12 cursor-pointer flex-col items-center justify-center gap-0.5 text-[0.56rem] tracking-[0.15em] uppercase transition-colors ${
+            tab === t.id
+              ? "bg-[var(--sys-line-peak)]/15 text-[var(--sys-line-peak)] shadow-[inset_0_-2px_0_var(--sys-line-peak)]"
+              : "text-white/55 hover:bg-white/[0.04] hover:text-white"
+          }`}
+        >
+          <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d={ICON[t.id]} />
+          </svg>
+          {t.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /**
  * The avatar's look (phase 10), as a character creator: one category at a
  * time, with picture tiles drawn in the current colours so each option shows
  * what it will look like. Height and build are not here; they come from the
- * body check.
+ * body check. Pass `tab` to drive the category from outside (with LookTabs);
+ * otherwise the editor shows its own tabs.
  */
-export function AppearanceEditor({ value, onChange }: { value: Appearance; onChange: (next: Appearance) => void }) {
-  const [tab, setTab] = useState<Tab>("hair");
+export function AppearanceEditor({ value, onChange, tab: shown, rail = false }: { value: Appearance; onChange: (next: Appearance) => void; tab?: LookTab; rail?: boolean }) {
+  const [own, setOwn] = useState<LookTab>("hair");
+  const tab = shown ?? own;
   const set = (patch: Partial<Appearance>) => onChange({ ...value, ...patch });
+  const nameOf = (list: { id: string; label: string }[], id: string) => list.find((x) => x.id === id)?.label;
 
   return (
+    <RailContext.Provider value={rail}>
     <div className="text-left">
-      <div role="tablist" aria-label="Appearance" className="mb-4 grid grid-cols-5 gap-1">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            id={`look-tab-${t.id}`}
-            aria-selected={tab === t.id}
-            aria-controls={`look-panel-${t.id}`}
-            onClick={() => setTab(t.id)}
-            className={`relative min-h-11 cursor-pointer text-[0.62em] tracking-[0.15em] uppercase transition-colors ${
-              tab === t.id ? "text-[var(--sys-line-peak)]" : "text-white/55 hover:text-white"
-            }`}
-          >
-            {t.label}
-            <span
-              aria-hidden="true"
-              className={`absolute inset-x-2 bottom-0 h-[2px] transition-opacity ${
-                tab === t.id ? "bg-[var(--sys-line-peak)] opacity-100 shadow-[0_0_8px_var(--sys-line-peak)]" : "bg-white/15 opacity-100"
-              }`}
-            />
-          </button>
-        ))}
-      </div>
+      {!shown && (
+        <div className="mb-4">
+          <LookTabs tab={own} onTab={setOwn} />
+        </div>
+      )}
 
       <div key={tab} id={`look-panel-${tab}`} role="tabpanel" aria-labelledby={`look-tab-${tab}`} className="animate-[sys-fade_200ms_ease-out] space-y-5">
         {tab === "body" && (
-          <Group label="Frame">
+          <Group label="Frame" current={nameOf(APPEARANCE_CATALOG.bases, value.base)}>
             <Tiles cols={2}>
               {APPEARANCE_CATALOG.bases.map((b) => (
                 <Tile key={b.id} label={b.label} selected={value.base === b.id} onPick={() => set({ base: b.id })} tall>
@@ -61,15 +86,15 @@ export function AppearanceEditor({ value, onChange }: { value: Appearance; onCha
                 </Tile>
               ))}
             </Tiles>
-            <p className="mt-3 text-[0.72em] normal-case opacity-70">
-              Height and build come from your monthly body check, so your avatar always matches you.
+            <p className="mt-3 border-l-2 border-[var(--sys-line-peak)]/50 pl-2 text-[0.72rem] leading-snug opacity-70">
+              Height and build come from your monthly body check on the Hunter page, so your avatar always matches you.
             </p>
           </Group>
         )}
 
         {tab === "hair" && (
           <>
-            <Group label="Hairstyle">
+            <Group label="Hairstyle" current={nameOf(APPEARANCE_CATALOG.hairStyles, value.hairStyle)}>
               <Tiles cols={4}>
                 {APPEARANCE_CATALOG.hairStyles.map((h) => (
                   <Tile key={h.id} label={h.label} selected={value.hairStyle === h.id} onPick={() => set({ hairStyle: h.id })}>
@@ -78,14 +103,14 @@ export function AppearanceEditor({ value, onChange }: { value: Appearance; onCha
                 ))}
               </Tiles>
             </Group>
-            <Group label="Hair colour">
+            <Group label="Hair colour" current={value.hairColor}>
               <Swatches colors={APPEARANCE_CATALOG.hairColors} value={value.hairColor} onPick={(hairColor) => set({ hairColor })} label="Hair colour" />
             </Group>
           </>
         )}
 
         {tab === "face" && (
-          <Group label="Facial hair">
+          <Group label="Facial hair" current={nameOf(APPEARANCE_CATALOG.facialHair, value.facialHair)}>
             <Tiles cols={3}>
               {APPEARANCE_CATALOG.facialHair.map((f) => (
                 <Tile key={f.id} label={f.label} selected={value.facialHair === f.id} onPick={() => set({ facialHair: f.id })}>
@@ -97,18 +122,19 @@ export function AppearanceEditor({ value, onChange }: { value: Appearance; onCha
         )}
 
         {tab === "eyes" && (
-          <Group label="Eye colour">
+          <Group label="Eye colour" current={value.eyeColor}>
             <Swatches colors={APPEARANCE_CATALOG.eyeColors} value={value.eyeColor} onPick={(eyeColor) => set({ eyeColor })} label="Eye colour" eye />
           </Group>
         )}
 
         {tab === "skin" && (
-          <Group label="Skin tone">
+          <Group label="Skin tone" current={value.skinTone}>
             <Swatches colors={APPEARANCE_CATALOG.skinTones} value={value.skinTone} onPick={(skinTone) => set({ skinTone })} label="Skin tone" />
           </Group>
         )}
       </div>
     </div>
+    </RailContext.Provider>
   );
 }
 
@@ -125,16 +151,29 @@ export function randomAppearance(): Appearance {
   };
 }
 
-function Group({ label, children }: { label: string; children: ReactNode }) {
+function Group({ label, current, children }: { label: string; current?: string; children: ReactNode }) {
+  const hex = current?.startsWith("#");
   return (
-    <fieldset>
-      <legend className="mb-2 text-[0.75em] tracking-[0.15em] text-sys-green uppercase">{label}</legend>
+    <fieldset className="min-w-0">
+      <legend className="mb-2.5 flex w-full items-center justify-between text-[0.62rem] tracking-[0.25em] uppercase">
+        <span className="text-[var(--sys-line-peak)]">{label}</span>
+        {current && (
+          <span className={`flex items-center gap-1.5 tracking-wider opacity-70 ${hex ? "font-mono normal-case" : ""}`}>
+            {hex && <span aria-hidden="true" className="size-2.5 border border-white/30" style={{ background: current }} />}
+            {current}
+          </span>
+        )}
+      </legend>
       {children}
     </fieldset>
   );
 }
 
+// scroll-px keeps the snap point inside the padding: without it the first item snaps flush to the edge and its ring is cut off.
+const RAIL = "-mx-[8%] flex snap-x scroll-px-[8%] gap-2 overflow-x-auto px-[8%] py-2.5 [scrollbar-width:none]";
+
 function Tiles({ cols, children }: { cols: number; children: ReactNode }) {
+  if (useContext(RailContext)) return <div className={RAIL}>{children}</div>;
   return (
     <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
       {children}
@@ -144,12 +183,13 @@ function Tiles({ cols, children }: { cols: number; children: ReactNode }) {
 
 /** A picture option: thumbnail above, name below, glowing frame and tick when chosen. */
 function Tile({ label, selected, onPick, tall = false, children }: { label: string; selected: boolean; onPick: () => void; tall?: boolean; children: ReactNode }) {
+  const rail = useContext(RailContext);
   return (
     <button
       type="button"
       aria-pressed={selected}
       onClick={onPick}
-      className={`group relative flex cursor-pointer flex-col items-center gap-1 border px-1 pb-1.5 pt-2 transition-[border-color,box-shadow,background-color] duration-200 ${
+      className={`group relative flex cursor-pointer flex-col items-center gap-1 border px-1 pb-1.5 pt-2 ${rail ? "w-[5.75rem] shrink-0 snap-start" : ""} transition-[border-color,box-shadow,background-color] duration-200 ${
         selected
           ? "border-[#9fe6ff] bg-[var(--bar-selected)] shadow-[0_0_10px_rgb(95_208_240/0.45)]"
           : "border-[var(--bar-rim)] bg-[var(--slot-fill)] hover:border-[var(--sys-line-peak)]"
@@ -170,11 +210,13 @@ const Tick = () => (
 
 /** Round swatches with a tick on the chosen one, plus a custom colour picker. */
 function Swatches({ colors, value, onPick, label, eye = false }: { colors: string[]; value: string; onPick: (hex: string) => void; label: string; eye?: boolean }) {
+  const rail = useContext(RailContext);
   const custom = !colors.includes(value);
+  const cell = rail ? "relative grid size-11 shrink-0 snap-start cursor-pointer place-items-center rounded-full transition-shadow" : "relative mx-auto grid aspect-square w-full max-w-11 min-w-10 cursor-pointer place-items-center rounded-full transition-shadow";
   const ring = (on: boolean) =>
-    on ? "ring-2 ring-[var(--sys-line-peak)] ring-offset-2 ring-offset-[#10305a] shadow-[0_0_12px_var(--sys-line-peak)]" : "ring-1 ring-white/20 hover:ring-white/60";
+    on ? "ring-2 ring-[var(--sys-line-peak)] ring-offset-2 ring-offset-[#08142a] shadow-[0_0_12px_var(--sys-line-peak)]" : "ring-1 ring-white/20 hover:ring-white/60";
   return (
-    <div className="grid grid-cols-5 gap-3" role="group" aria-label={label}>
+    <div className={rail ? `${RAIL} gap-3` : "grid grid-cols-6 gap-2.5"} role="group" aria-label={label}>
       {colors.map((c) => (
         <button
           key={c}
@@ -182,7 +224,7 @@ function Swatches({ colors, value, onPick, label, eye = false }: { colors: strin
           aria-label={`${label} ${c}`}
           aria-pressed={c === value}
           onClick={() => onPick(c)}
-          className={`relative mx-auto grid size-11 cursor-pointer place-items-center rounded-full transition-shadow ${ring(c === value)}`}
+          className={`${cell} ${ring(c === value)}`}
           style={{ background: eye ? `radial-gradient(circle at 50% 50%, #05070d 0 22%, ${c} 24% 70%, color-mix(in srgb, ${c}, #000 45%) 72%)` : c }}
         >
           {eye && <span aria-hidden="true" className="absolute left-[30%] top-[26%] size-1.5 rounded-full bg-white/90" />}
@@ -190,7 +232,7 @@ function Swatches({ colors, value, onPick, label, eye = false }: { colors: strin
         </button>
       ))}
       <label
-        className={`relative mx-auto grid size-11 cursor-pointer place-items-center rounded-full transition-shadow ${ring(custom)}`}
+        className={`${cell} ${ring(custom)}`}
         style={{ background: custom ? value : "conic-gradient(#ff5a6a, #e8d35a, #61c68c, #5ecbfa, #7a4fc0, #ff5a6a)" }}
       >
         <span className="sr-only">Custom {label.toLowerCase()}</span>

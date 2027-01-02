@@ -23,7 +23,7 @@ export function HunterHeader({ hunter }: { hunter: Hunter }) {
   const title = shownTitle(hunter);
 
   return (
-    <header className="relative mx-auto w-full max-w-[30rem] pt-[max(1.25rem,env(safe-area-inset-top))] uppercase">
+    <header className="relative mx-auto w-full max-w-[30rem] pt-[max(1.25rem,calc(env(safe-area-inset-top)+0.75rem))] uppercase">
       <div className="flex items-center gap-4">
         {/* Rank emblem: a glowing diamond, like the Association's rank stones. */}
         <div className="relative grid size-16 shrink-0 place-items-center" aria-label={`Rank ${hunter.rank}`}>

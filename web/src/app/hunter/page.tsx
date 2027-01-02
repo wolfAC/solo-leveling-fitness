@@ -55,7 +55,7 @@ function Program({ uid, hunter }: { uid: string; hunter: Hunter }) {
 
   return (
     <main className="mx-auto flex w-full max-w-[30rem] flex-1 flex-col gap-6 px-4 pb-10">
-      <header className="pt-[max(1.25rem,env(safe-area-inset-top))] uppercase">
+      <header className="pt-[max(1.25rem,calc(env(safe-area-inset-top)+0.75rem))] uppercase">
         <p className="text-[0.65rem] tracking-[0.25em] text-[var(--sys-line-peak)]">Hunter</p>
         <h1 className="mt-0.5 text-2xl font-semibold tracking-wide" style={{ textShadow: "0 0 10px rgb(94 203 250 / 0.35)" }}>
           Program

@@ -92,10 +92,33 @@
   --font-mono: var(--font-geist-mono);
 }
 
+html,
+body {
+  /* The app is not a web page: no rubber-banding or sideways panning that would drag the fixed tab bar with it. */
+  overscroll-behavior: none;
+  overflow-x: clip;
+}
+
 body {
   background: var(--void);
   color: var(--sys-text);
   font-family: var(--font-exo), system-ui, sans-serif;
+}
+
+/* Edge-to-edge WebView: keep scrolling content from showing through the
+   status bar and camera cutout. env() is 0 in a normal browser tab. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: env(safe-area-inset-top);
+  background: var(--void);
+  z-index: 100;
+  pointer-events: none;
+}
+/* A full-screen frame draws behind the status bar itself. */
+body:has([data-screen-frame])::before {
+  display: none;
 }
 
 /* Window opening: a quick scale-up with a cyan flash on the rules

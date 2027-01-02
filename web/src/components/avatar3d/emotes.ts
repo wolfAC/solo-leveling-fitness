@@ -293,6 +293,23 @@ const EMOTES: Record<string, Emote> = {
 
 export const EMOTE_IDS = Object.keys(EMOTES);
 
+/** The moment that sums each emote up, for still pictures (store cards): seconds in. */
+const KEY_TIME: Record<string, number> = {
+  wave: 1.2,
+  nod: 0.34,
+  stretch: 1.05,
+  salute: 1,
+  shrug: 0.55,
+  "fist-pump": 0.65,
+  bow: 1.4,
+  flex: 0.95,
+  clap: 0.42,
+  victory: 0.7,
+  arise: 2.4,
+  "monarch-command": 1.6,
+};
+export const emoteKeyTime = (id: string) => KEY_TIME[id] ?? emoteDuration(id) / 2;
+
 export const emoteDuration = (id: string) => EMOTES[id]?.duration ?? 0;
 
 /** The emote's pose at t seconds in, or null once it has finished. */

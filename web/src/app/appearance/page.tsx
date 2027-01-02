@@ -1,12 +1,13 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { AppearanceEditor, randomAppearance } from "@/components/hunter/AppearanceEditor";
+import { AppearanceEditor, LookTabs, randomAppearance, type LookTab } from "@/components/hunter/AppearanceEditor";
 import { HunterGate } from "@/components/hunter/HunterGate";
 import { MyAvatar } from "@/components/hunter/HunterAvatar";
-import { SystemButton, SystemWindow } from "@/components/system/SystemWindow";
+import { SystemButton } from "@/components/system/SystemWindow";
 import { updateAppearance } from "@/lib/api";
 import { BUILD_LABEL, buildFromBmi, DEFAULT_APPEARANCE, type Appearance } from "@/lib/avatar";
 import type { Hunter } from "@/lib/game";
@@ -24,7 +25,9 @@ const CHAMFER = "polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 10
  */
 function Editor({ hunter }: { hunter: Hunter }) {
   const saved = hunter.appearance ?? DEFAULT_APPEARANCE;
+  const router = useRouter();
   const [draft, setDraft] = useState<Appearance>(saved);
+  const [tab, setTab] = useState<LookTab>("hair");
   const save = useMutation({ mutationFn: () => updateAppearance(draft) });
   const changed = JSON.stringify(draft) !== JSON.stringify(saved);
   const build = buildFromBmi(hunter.profile.bmi).build;
@@ -34,22 +37,25 @@ function Editor({ hunter }: { hunter: Hunter }) {
   };
 
   return (
-    <main className="flex flex-1 flex-col gap-4 px-4 pb-24">
-      {/* Pinned stage: the avatar stays in view while scrolling the options. */}
-      <div className="sticky top-0 z-20 -mx-4 bg-gradient-to-b from-[#05070d] from-80% to-transparent px-4 pb-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
-        <div className="mx-auto max-w-[30rem]" style={{ filter: "drop-shadow(0 0 8px var(--win-halo))" }}>
+    <main className="mx-auto flex w-full max-w-[30rem] flex-1 flex-col gap-4 px-4 pb-28">
+      {/* Pinned stage and category tabs: the avatar stays in view while scrolling the options. */}
+      <div className="sticky top-0 z-20 -mx-4 bg-gradient-to-b from-[#05070d] from-90% to-transparent px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+        <div style={{ filter: "drop-shadow(0 0 8px var(--win-halo))" }}>
           <div className="bg-[linear-gradient(90deg,rgb(84_178_220/0.35),var(--sys-line-peak)_50%,rgb(84_178_220/0.35))] p-px" style={{ clipPath: CHAMFER }}>
             <div
               className="relative"
               style={{ clipPath: CHAMFER, background: "radial-gradient(ellipse at 50% 85%, rgb(38 214 251 / 0.18), transparent 60%), linear-gradient(180deg, #0d2547, #050b18)" }}
             >
-              <MyAvatar hunter={hunter} appearance={draft} interactive showGrid className="h-[17rem] w-full" />
-              <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between p-3">
-                <div className="uppercase">
-                  <p className="text-[0.6rem] tracking-[0.25em] text-[var(--sys-line-peak)]">Appearance</p>
-                  <p className="mt-0.5 font-mono text-[0.7rem] opacity-80">
-                    {hunter.profile.heightCm} cm · {BUILD_LABEL[build]}
-                  </p>
+              <MyAvatar hunter={hunter} appearance={draft} interactive showGrid className="h-[15.5rem] w-full" />
+              <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start gap-2 p-2.5">
+                <div className="pointer-events-auto">
+                  <IconButton label="Back" onClick={() => router.back()}>
+                    <path d="M15 5l-7 7 7 7" />
+                  </IconButton>
+                </div>
+                <div className="min-w-0 flex-1 pt-1 uppercase">
+                  <p className="text-[0.58rem] tracking-[0.25em] text-[var(--sys-line-peak)]">Appearance</p>
+                  <p className="truncate text-sm leading-tight font-semibold tracking-wide">{hunter.displayName}</p>
                 </div>
                 <div className="pointer-events-auto flex gap-1.5">
                   <IconButton label="Random look" onClick={() => edit(randomAppearance())}>
@@ -60,15 +66,23 @@ function Editor({ hunter }: { hunter: Hunter }) {
                   </IconButton>
                 </div>
               </div>
-              <p className="pointer-events-none absolute bottom-2 left-3 text-[0.58rem] tracking-[0.2em] uppercase opacity-50">Drag to turn</p>
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between p-2.5 text-[0.56rem] tracking-[0.2em] uppercase">
+                <span className="border border-white/15 bg-black/40 px-1.5 py-0.5 font-mono tracking-wider opacity-85">
+                  {hunter.profile.heightCm} cm · {BUILD_LABEL[build]}
+                </span>
+                <span className="opacity-50">Drag to turn</span>
+              </div>
             </div>
           </div>
         </div>
+        <div className="mt-2">
+          <LookTabs tab={tab} onTab={setTab} />
+        </div>
       </div>
 
-      <SystemWindow title="Style" icon="none">
-        <AppearanceEditor value={draft} onChange={edit} />
-      </SystemWindow>
+      <section className="border border-[var(--bar-rim)]/60 bg-[rgb(8_20_40/0.72)] px-3 py-4">
+        <AppearanceEditor value={draft} onChange={edit} tab={tab} />
+      </section>
 
       {/* Save bar: only while there are unsaved changes, just above the tab bar. */}
       {(changed || save.isPending || save.isError || save.isSuccess) && (

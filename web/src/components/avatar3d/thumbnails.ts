@@ -4,12 +4,13 @@ import { avatarStage } from "@/components/hunter/Avatar";
 import { buildFromBmi, type Appearance } from "@/lib/avatar";
 import type { Rank } from "@/lib/game";
 
+import { emoteKeyTime, emotePose } from "./emotes";
 import { createFlameAura } from "./flameAura";
 import { buildRig, type Outfit } from "./rig";
 
 /**
- * Outfit thumbnails (Phase 11): the store's outfit cards show the real rig
- * wearing each outfit, with the hunter's own look and build, so a card
+ * Outfit thumbnails (Phase 11): the store's outfit, aura and emote cards
+ * show the real rig wearing each outfit (or mid-emote), with the hunter's own look and build, so a card
  * matches what the avatar will wear exactly. One off-screen renderer draws
  * them one at a time into cached images, instead of a live canvas per card
  * (browsers allow only a handful of WebGL contexts).
@@ -25,6 +26,8 @@ export interface ThumbInput {
   palette?: Partial<Outfit>;
   /** An aura cosmetic's flame colours, to show it burning (aura cards). */
   aura?: readonly [string, string, string] | null;
+  /** An emote to freeze at its key moment (emote cards). */
+  emote?: string;
 }
 
 const SIZE = 256;
@@ -76,9 +79,15 @@ function draw(input: ThumbInput): string {
     palette: input.palette,
   });
   rig.setColors(input.appearance);
-  rig.update(0, 0);
-  // A three-quarter turn shows the cut and the cape or coat tail.
-  rig.root.rotation.y = -0.45;
+  if (input.emote) {
+    // Play the emote up to its key moment so the springs land where they would live.
+    const end = emoteKeyTime(input.emote);
+    for (let t = 0; t <= end; t += 1 / 60) rig.update(t, 0, emotePose(input.emote, t));
+  } else {
+    rig.update(0, 0);
+  }
+  // A three-quarter turn shows the cut and the cape or coat tail; emotes turn less so the gesture reads.
+  rig.root.rotation.y = input.emote ? -0.22 : -0.45;
 
   const scene = new THREE.Scene();
   scene.add(rig.root);
@@ -93,7 +102,7 @@ function draw(input: ThumbInput): string {
   // Frame the whole figure (feet at 0, about 1.76 units tall).
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 30);
   // With a flame, leave room for its tongues above the head.
-  const top = flame ? 2.62 : 1.84;
+  const top = flame ? 2.62 : input.emote ? 2.28 : 1.84;
   const bottom = -0.04;
   const half = (top - bottom) / 2;
   const dist = (half / Math.tan(THREE.MathUtils.degToRad(FOV / 2))) * 0.98;

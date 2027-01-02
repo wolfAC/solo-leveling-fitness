@@ -50,7 +50,7 @@ function Status({ uid, hunter }: { uid: string; hunter: Hunter }) {
 
   return (
     <main className="flex flex-1 flex-col gap-5 px-4 pb-8">
-      <header className="mx-auto w-full max-w-[30rem] pt-[max(1.25rem,env(safe-area-inset-top))] uppercase">
+      <header className="mx-auto w-full max-w-[30rem] pt-[max(1.25rem,calc(env(safe-area-inset-top)+0.75rem))] uppercase">
         <div className="flex items-center gap-4">
           <div className="relative grid size-16 shrink-0 place-items-center" aria-label={`Rank ${hunter.rank}`}>
             <span

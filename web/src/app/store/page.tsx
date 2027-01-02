@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { loadOutfitThumbnail } from "@/components/avatar3d";
@@ -33,6 +34,13 @@ export default function StorePage() {
 }
 
 const CHAMFER = "polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%, 0 12px)";
+
+const TAB_ICON: Record<Slot, string> = {
+  outfit: "M8 3l-5 3 2 4 2-1v12h10V9l2 1 2-4-5-3c-.5 1.7-2 3-4 3S8.5 4.7 8 3z",
+  aura: "M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-3.5 2-5.5.8 1.2 1.5 2 2.5 2C11 7.5 11 5 12 3z",
+  emote: "M12 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM6 6l4 4h4l4-4M12 10v5M12 15l-3 6M12 15l3 6",
+  title: "M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z",
+};
 
 const TABS: { id: Slot; label: string }[] = [
   { id: "outfit", label: "Outfits" },
@@ -78,6 +86,7 @@ function entriesFor(slot: Slot, hunter: Hunter): Entry[] {
  * with gold or equips it. Locked items say how to earn them.
  */
 function Store({ hunter }: { hunter: Hunter }) {
+  const router = useRouter();
   const [tab, setTab] = useState<Slot>("outfit");
   const [selected, setSelected] = useState<string | null>(null);
   const [emote, setEmote] = useState<{ id: string; at: number } | null>(null);
@@ -124,62 +133,109 @@ function Store({ hunter }: { hunter: Hunter }) {
   };
   const previewTitle = tab === "title" && current?.owned ? current.name : worn.title;
 
+  const owned = entries.filter((e) => e.owned).length;
+  const sections: { label: string; color?: string; items: Entry[] }[] =
+    tab === "title"
+      ? [
+          { label: "Your titles", items: entries.filter((e) => e.owned) },
+          { label: "To earn", items: entries.filter((e) => !e.owned) },
+        ]
+      : TIER_ORDER.map((t) => ({ label: TIERS[t].label, color: TIERS[t].color, items: entries.filter((e) => e.tier === t) }));
+
   return (
-    <main className="flex flex-1 flex-col gap-4 px-4 pb-48">
-      {/* Pinned preview stage. */}
-      <div className="sticky top-0 z-20 -mx-4 bg-gradient-to-b from-[#05070d] from-80% to-transparent px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-        <div className="mx-auto max-w-[30rem]" style={{ filter: "drop-shadow(0 0 8px var(--win-halo))" }}>
+    <main className="mx-auto flex w-full max-w-[30rem] flex-1 flex-col gap-5 px-4 pb-48">
+      {/* Pinned preview stage and section tabs. */}
+      <div className="sticky top-0 z-20 -mx-4 bg-gradient-to-b from-[#05070d] from-90% to-transparent px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+        <div style={{ filter: "drop-shadow(0 0 8px var(--win-halo))" }}>
           <div className="bg-[linear-gradient(90deg,rgb(84_178_220/0.35),var(--sys-line-peak)_50%,rgb(84_178_220/0.35))] p-px" style={{ clipPath: CHAMFER }}>
             <div
               className="relative"
               style={{ clipPath: CHAMFER, background: "radial-gradient(ellipse at 50% 85%, rgb(38 214 251 / 0.18), transparent 60%), linear-gradient(180deg, #0d2547, #050b18)" }}
             >
-              <MyAvatar hunter={hunter} look={look} emote={emote} interactive className="h-[15rem] w-full" />
-              <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between p-3 uppercase">
-                <div>
-                  <p className="text-[0.6rem] tracking-[0.25em] text-[var(--sys-line-peak)]">Store</p>
-                  <p className="mt-0.5 text-sm font-semibold tracking-wide">{hunter.displayName}</p>
-                  {previewTitle && <p className="text-[0.62rem] tracking-wider text-sys-gold">[{previewTitle}]</p>}
+              <MyAvatar hunter={hunter} look={look} emote={emote} interactive className="h-[14rem] w-full" />
+              <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start gap-2 p-2.5 uppercase">
+                <button
+                  type="button"
+                  aria-label="Back"
+                  onClick={() => router.back()}
+                  className="pointer-events-auto grid size-11 shrink-0 cursor-pointer place-items-center border border-[var(--bar-rim)] bg-[#081a33]/80 text-white/80 transition-colors hover:border-[var(--sys-line-peak)] hover:text-white"
+                >
+                  <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M15 5l-7 7 7 7" />
+                  </svg>
+                </button>
+                <div className="min-w-0 flex-1 pt-0.5">
+                  <p className="text-[0.58rem] tracking-[0.25em] text-[var(--sys-line-peak)]">Store</p>
+                  <p className="truncate text-sm leading-tight font-semibold tracking-wide">{hunter.displayName}</p>
+                  {previewTitle && <p className="truncate text-[0.6rem] tracking-wider text-sys-gold">[{previewTitle}]</p>}
                 </div>
-                <p className="flex items-center gap-1.5 border border-sys-gold/50 bg-black/40 px-2 py-1 font-mono text-sm text-sys-gold">
+                <p className="flex shrink-0 items-center gap-1.5 border border-sys-gold/50 bg-black/50 px-2 py-1 font-mono text-sm text-sys-gold" aria-label={`${gold} gold`}>
                   <CoinIcon />
                   {gold.toLocaleString()}
                 </p>
               </div>
-              <p className="pointer-events-none absolute bottom-2 left-3 text-[0.58rem] tracking-[0.2em] uppercase opacity-50">Tap to try on · drag to turn</p>
             </div>
           </div>
         </div>
+        <div role="tablist" aria-label="Store section" className="mt-2 grid grid-cols-4 border border-[var(--bar-rim)]/60 bg-[#081428] p-0.5">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              role="tab"
+              type="button"
+              aria-selected={tab === t.id}
+              onClick={() => switchTab(t.id)}
+              className={`flex min-h-12 cursor-pointer flex-col items-center justify-center gap-0.5 text-[0.56rem] tracking-[0.15em] uppercase transition-colors ${
+                tab === t.id
+                  ? "bg-[var(--sys-line-peak)]/15 text-[var(--sys-line-peak)] shadow-[inset_0_-2px_0_var(--sys-line-peak)]"
+                  : "text-white/55 hover:bg-white/[0.04] hover:text-white"
+              }`}
+            >
+              <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d={TAB_ICON[t.id]} />
+              </svg>
+              {t.label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div role="tablist" aria-label="Store section" className="mx-auto grid w-full max-w-[30rem] grid-cols-4 gap-1 border border-[var(--bar-rim)] bg-[var(--slot-fill)] p-1">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            role="tab"
-            type="button"
-            aria-selected={tab === t.id}
-            onClick={() => switchTab(t.id)}
-            className={`min-h-10 cursor-pointer text-[0.65rem] tracking-[0.15em] uppercase transition-colors ${
-              tab === t.id ? "border border-[#9fe6ff] bg-[var(--bar-selected)] shadow-[0_0_10px_rgb(95_208_240/0.45)]" : "opacity-65 hover:opacity-100"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <p className="-mt-2 flex items-center justify-between px-1 text-[0.6rem] tracking-[0.2em] uppercase opacity-60">
+        <span>
+          Owned {owned} / {entries.length}
+        </span>
+        <span>{tab === "emote" ? "Tap to play" : tab === "title" ? "Tap to select" : "Tap to try on"} · drag to turn</span>
+      </p>
 
-      <ul className={`mx-auto grid w-full max-w-[30rem] gap-2 ${tab === "title" ? "grid-cols-1" : "grid-cols-2"}`}>
-        {entries.map((e) => (
-          <li key={e.key}>
+      {sections
+        .filter((s) => s.items.length)
+        .map((s) => (
+          <section key={s.label}>
+            <h2 className="mb-2 flex items-center gap-2 px-1 text-[0.6rem] tracking-[0.25em] uppercase" style={{ color: s.color ?? "var(--sys-line-peak)" }}>
+              {s.color && <span aria-hidden="true" className="size-1.5 rotate-45" style={{ background: s.color, boxShadow: `0 0 6px ${s.color}` }} />}
+              {s.label}
+              <span aria-hidden="true" className="h-px flex-1" style={{ background: `linear-gradient(90deg, color-mix(in srgb, ${s.color ?? "#5ecbfa"} 45%, transparent), transparent)` }} />
+              <span className="font-mono tracking-normal opacity-70">{s.items.length}</span>
+            </h2>
             {tab === "title" ? (
-              <TitleRow entry={e} worn={isWorn(e)} selected={selected === e.key} onPick={() => pick(e)} />
+              <ul className="divide-y divide-white/[0.07] border border-[var(--bar-rim)]/60 bg-[rgb(8_20_40/0.72)]">
+                {s.items.map((e) => (
+                  <li key={e.key}>
+                    <TitleRow entry={e} worn={isWorn(e)} selected={selected === e.key} onPick={() => pick(e)} />
+                  </li>
+                ))}
+              </ul>
             ) : (
-              <ItemCard entry={e} slot={tab} hunter={hunter} worn={isWorn(e)} selected={selected === e.key} onPick={() => pick(e)} />
+              <ul className="grid grid-cols-3 gap-2">
+                {s.items.map((e) => (
+                  <li key={e.key}>
+                    <ItemCard entry={e} slot={tab} hunter={hunter} worn={isWorn(e)} selected={selected === e.key} onPick={() => pick(e)} />
+                  </li>
+                ))}
+              </ul>
             )}
-          </li>
+          </section>
         ))}
-      </ul>
 
       {current && (
         <ActionBar
@@ -205,6 +261,29 @@ function TierTag({ tier }: { tier: Tier }) {
       {t.label}
     </span>
   );
+}
+
+/** A short badge for a card: what it costs or what unlocks it (the action bar has the full text). */
+function shortUnlock(c: Cosmetic): string {
+  const u = c.unlock;
+  switch (u.type) {
+    case "default":
+      return "Free";
+    case "level":
+      return `Lv ${u.level}`;
+    case "rank":
+      return `${u.rank} rank`;
+    case "store":
+      return u.gold.toLocaleString();
+    case "hidden":
+      return "Hidden";
+    case "boss":
+      return "Boss";
+    case "box":
+      return "Box";
+    case "weekly":
+      return "Top 10";
+  }
 }
 
 /** Status line under an item: worn, owned, or how to get it. */
@@ -236,42 +315,57 @@ function ItemCard({
   onPick: () => void;
 }) {
   const color = TIERS[entry.tier].color;
+  const forSale = entry.item?.unlock.type === "store";
   return (
     <button
       type="button"
       onClick={onPick}
       aria-pressed={selected}
-      className={`relative flex h-full w-full cursor-pointer flex-col gap-2 border p-2.5 text-left uppercase transition-[box-shadow,background-color] ${entry.owned ? "" : "opacity-80"}`}
+      aria-label={`${entry.name}, ${TIERS[entry.tier].label}, ${worn ? "equipped" : entry.owned ? "owned" : entry.item ? unlockText(entry.item) : ""}`}
+      className="relative flex h-full w-full cursor-pointer flex-col border text-left uppercase transition-[box-shadow,border-color]"
       style={{
-        borderColor: selected ? color : `color-mix(in srgb, ${color} 35%, transparent)`,
-        background: `linear-gradient(180deg, color-mix(in srgb, ${color} ${selected ? 22 : 10}%, transparent), rgb(5 10 20 / 0.6))`,
+        borderColor: selected ? color : worn ? "var(--sys-green)" : `color-mix(in srgb, ${color} 30%, transparent)`,
+        background: `linear-gradient(180deg, color-mix(in srgb, ${color} ${selected ? 20 : 9}%, transparent), rgb(5 10 20 / 0.7) 70%)`,
         boxShadow: selected ? `0 0 14px color-mix(in srgb, ${color} 55%, transparent)` : undefined,
       }}
     >
-      <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[2px]" style={{ background: color, boxShadow: `0 0 6px ${color}` }} />
-      <Swatch entry={entry} slot={slot} hunter={hunter} />
-      <span className="min-w-0">
-        <TierTag tier={entry.tier} />
-        <span className="mt-0.5 line-clamp-2 block text-[0.75rem] leading-tight font-semibold tracking-wide">{entry.name}</span>
+      <span className={`relative block ${entry.owned ? "" : "opacity-55 grayscale-[0.6]"}`}>
+        <Swatch entry={entry} slot={slot} hunter={hunter} />
       </span>
-      <span className="mt-auto text-[0.6rem] tracking-wider">
-        <Status entry={entry} worn={worn} />
+      {/* Corner badge: equipped, owned or the price / lock. */}
+      <span className="absolute top-1 right-1 flex items-center gap-1 bg-black/60 px-1 py-0.5 text-[0.52rem] tracking-wider">
+        {worn ? (
+          <span className="text-sys-green">✓</span>
+        ) : entry.owned ? (
+          <span aria-hidden="true" className="size-1.5 rotate-45 bg-[var(--sys-line-peak)]" />
+        ) : forSale ? (
+          <span className="flex items-center gap-0.5 font-mono text-sys-gold">
+            <CoinIcon />
+            {entry.item && shortUnlock(entry.item)}
+          </span>
+        ) : (
+          <span className="flex items-center gap-0.5 opacity-80">
+            <LockIcon />
+            {entry.item && shortUnlock(entry.item)}
+          </span>
+        )}
       </span>
+      <span className="block border-t px-1.5 pt-1 pb-1.5" style={{ borderColor: `color-mix(in srgb, ${color} 45%, transparent)` }}>
+        <span className={`line-clamp-2 block min-h-[2.1em] text-[0.62rem] leading-tight font-semibold tracking-wide ${entry.owned ? "" : "opacity-70"}`}>{entry.name}</span>
+      </span>
+      <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[2px]" style={{ background: color, boxShadow: `0 0 6px ${color}`, opacity: entry.owned ? 1 : 0.45 }} />
     </button>
   );
 }
 
 /** A small picture of the item: the real outfit on your avatar, the aura's glow, or the emote acted out. */
 function Swatch({ entry, slot, hunter }: { entry: Entry; slot: Slot; hunter: Hunter }) {
-  const box = "relative grid h-16 place-items-center overflow-hidden bg-black/35";
   if (slot === "outfit") {
     const o = entry.item as OutfitItem;
     return (
-      <span className="relative grid h-32 place-items-center overflow-hidden bg-[radial-gradient(ellipse_at_50%_90%,rgb(38_214_251/0.16),transparent_65%),rgb(0_0_0/0.35)]">
+      <span className="relative grid h-28 place-items-center overflow-hidden bg-[radial-gradient(ellipse_at_50%_90%,rgb(38_214_251/0.16),transparent_65%)]">
         <AvatarThumb hunter={hunter} style={o.style} palette={o.palette} name={entry.name} />
-        {!o.style && (
-          <span className="absolute bottom-1 left-1.5 text-[0.5rem] tracking-[0.15em] opacity-70">Follows rank</span>
-        )}
+        {!o.style && <span className="absolute bottom-0.5 left-1 text-[0.45rem] tracking-[0.12em] opacity-70">Follows rank</span>}
       </span>
     );
   }
@@ -279,19 +373,20 @@ function Swatch({ entry, slot, hunter }: { entry: Entry; slot: Slot; hunter: Hun
     const a = entry.item as AuraItem;
     const worn = outfitLook(hunter.equipped?.outfit);
     return (
-      <span className="relative grid h-32 place-items-center overflow-hidden bg-[radial-gradient(ellipse_at_50%_90%,rgb(38_214_251/0.12),transparent_65%),rgb(0_0_0/0.45)]">
+      <span className="relative grid h-28 place-items-center overflow-hidden bg-[radial-gradient(ellipse_at_50%_90%,rgb(38_214_251/0.12),transparent_65%),rgb(0_0_0/0.3)]">
         <AvatarThumb hunter={hunter} style={worn?.style ?? 0} palette={worn?.palette} aura={a.colors ?? null} name={entry.name} />
-        {!a.colors && <span className="absolute bottom-1 left-1.5 text-[0.5rem] tracking-[0.15em] opacity-70">Grows with rank</span>}
+        {!a.colors && <span className="absolute bottom-0.5 left-1 text-[0.45rem] tracking-[0.12em] opacity-70">Grows with rank</span>}
       </span>
     );
   }
+  const worn = outfitLook(hunter.equipped?.outfit);
   return (
-    <span className={box}>
-      <EmoteIcon emote={entry.key} className="size-14 text-[var(--sys-line-peak)]" />
+    <span className="relative grid h-28 place-items-center overflow-hidden bg-[radial-gradient(ellipse_at_50%_90%,rgb(38_214_251/0.16),transparent_65%)]">
+      <AvatarThumb hunter={hunter} style={worn?.style ?? 0} palette={worn?.palette} emote={entry.key} name={entry.name} />
+      <EmoteIcon emote={entry.key} className="absolute bottom-0.5 left-0.5 size-6 text-[var(--sys-line-peak)] opacity-80" />
     </span>
   );
 }
-
 
 function TitleRow({ entry, worn, selected, onPick }: { entry: Entry; worn: boolean; selected: boolean; onPick: () => void }) {
   const color = TIERS[entry.tier].color;
@@ -300,16 +395,21 @@ function TitleRow({ entry, worn, selected, onPick }: { entry: Entry; worn: boole
       type="button"
       onClick={onPick}
       aria-pressed={selected}
-      className="flex min-h-14 w-full cursor-pointer items-center gap-3 border px-3 py-2 text-left uppercase transition-[box-shadow,background-color]"
+      className="flex min-h-14 w-full cursor-pointer items-center gap-3 px-3 py-2 text-left uppercase transition-colors hover:bg-white/[0.04]"
       style={{
-        borderColor: selected ? color : `color-mix(in srgb, ${color} 30%, transparent)`,
-        background: `linear-gradient(90deg, color-mix(in srgb, ${color} ${selected ? 20 : 8}%, transparent), rgb(5 10 20 / 0.55) 70%)`,
-        boxShadow: selected ? `0 0 12px color-mix(in srgb, ${color} 50%, transparent)` : undefined,
+        background: selected ? `linear-gradient(90deg, color-mix(in srgb, ${color} 20%, transparent), transparent 75%)` : undefined,
+        boxShadow: selected ? `inset 2px 0 0 ${color}` : undefined,
       }}
     >
-      <span aria-hidden="true" className="size-2.5 shrink-0 rotate-45" style={{ background: entry.owned ? color : "transparent", border: `1px solid ${color}`, boxShadow: entry.owned ? `0 0 6px ${color}` : undefined }} />
+      <span
+        aria-hidden="true"
+        className="size-2.5 shrink-0 rotate-45"
+        style={{ background: entry.owned ? color : "transparent", border: `1px solid ${color}`, boxShadow: entry.owned ? `0 0 6px ${color}` : undefined }}
+      />
       <span className="min-w-0 flex-1">
-        <span className={`block truncate text-[0.82rem] tracking-wide ${entry.owned ? "" : "opacity-60"}`}>[{entry.name}]</span>
+        <span className={`block truncate text-[0.82rem] tracking-wide ${entry.owned ? "" : "opacity-60"}`} style={entry.owned ? { color } : undefined}>
+          [{entry.name}]
+        </span>
         <TierTag tier={entry.tier} />
       </span>
       <span className="shrink-0 text-right text-[0.6rem] tracking-wider">
@@ -425,22 +525,24 @@ function AvatarThumb({
   style,
   palette,
   aura = null,
+  emote,
   name,
 }: {
   hunter: Hunter;
   style: number;
   palette?: Record<string, string>;
   aura?: readonly [string, string, string] | null;
+  emote?: string;
   name: string;
 }) {
   const appearance = hunter.appearance ?? DEFAULT_APPEARANCE;
   const muscle = muscleFor(hunter);
-  const key = JSON.stringify([appearance, hunter.profile.bmi, muscle, hunter.rank, style, palette ?? null, aura]);
+  const key = JSON.stringify([appearance, hunter.profile.bmi, muscle, hunter.rank, style, palette ?? null, aura, emote ?? null]);
   const [thumb, setThumb] = useState<{ key: string; url: string } | null>(null);
   useEffect(() => {
     let live = true;
     loadOutfitThumbnail()
-      .then((draw) => draw({ appearance, bmi: hunter.profile.bmi, muscle, rank: hunter.rank, style, palette, aura }))
+      .then((draw) => draw({ appearance, bmi: hunter.profile.bmi, muscle, rank: hunter.rank, style, palette, aura, emote }))
       .then((url) => live && setThumb({ key, url }))
       .catch(() => undefined);
     return () => {
@@ -451,7 +553,7 @@ function AvatarThumb({
   const url = thumb?.key === key ? thumb.url : null;
   return url ? (
     // eslint-disable-next-line @next/next/no-img-element -- a generated data URL, nothing to optimise
-    <img src={url} alt={aura ? `${name} around your avatar` : `${name} on your avatar`} className="h-full w-auto animate-[sys-fade_300ms_ease-out]" />
+    <img src={url} alt={emote ? `Your avatar doing ${name}` : aura ? `${name} around your avatar` : `${name} on your avatar`} className="h-full w-auto animate-[sys-fade_300ms_ease-out]" />
   ) : (
     <span aria-hidden="true" className="h-3/4 w-10 animate-pulse rounded-full bg-[radial-gradient(closest-side,rgb(94_203_250/0.3),transparent)]" />
   );

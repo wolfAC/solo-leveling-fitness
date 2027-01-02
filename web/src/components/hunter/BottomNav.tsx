@@ -84,9 +84,9 @@ export function BottomNav({ hunter }: { hunter: Hunter }) {
   const questActive = isCurrent("/") && !open;
   const beamSlot = open || inMore ? 4 : (sides.find((t) => isCurrent(t.href))?.slot ?? null);
 
-  const tab = "group relative z-10 flex h-16 flex-1 cursor-pointer flex-col items-center justify-end gap-1 pb-2.5 text-[0.56rem] tracking-[0.18em] uppercase transition-colors duration-300";
+  const tab = "group relative z-10 flex h-[4.25rem] flex-1 cursor-pointer flex-col items-center justify-end gap-1 pb-2.5 text-[0.62rem] font-medium tracking-[0.14em] uppercase transition-colors duration-300";
   const glyph = (on: boolean) =>
-    `size-6 transition-[transform,filter,color] duration-300 ${on ? "-translate-y-0.5 text-[var(--sys-line-peak)] drop-shadow-[0_0_6px_var(--sys-line-peak)]" : "text-white/55 group-hover:text-white"}`;
+    `size-[1.6rem] transition-[transform,filter,color] duration-300 ${on ? "-translate-y-0.5 text-[var(--sys-line-peak)] drop-shadow-[0_0_6px_var(--sys-line-peak)]" : "text-white/60 group-hover:text-white"}`;
 
   return (
     <>
@@ -98,12 +98,28 @@ export function BottomNav({ hunter }: { hunter: Hunter }) {
           className="fixed inset-0 z-30 animate-[sys-fade_200ms_ease-out] bg-black/60 backdrop-blur-[2px]"
         />
       )}
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-        <div className="relative mx-auto max-w-[30rem]">
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40">
+        {/* Docked panel in the System window's fill: it runs under the gesture area so no page content shows around it. */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background: "linear-gradient(180deg, rgb(13 37 71 / 0.97) 0%, #07142b 55%, #050b18 100%)",
+            boxShadow: "0 -8px 24px rgb(0 0 0 / 0.55), 0 -1px 14px var(--win-halo)",
+          }}
+        >
+          {/* Top rule: bright in the middle, fading to both ends, like the window rules. */}
+          <div className="absolute inset-x-0 top-0 h-[2px]" style={{ background: "linear-gradient(90deg, transparent, var(--win-rule-peak) 50%, transparent)" }} />
+          <div className="absolute inset-x-0 top-[2px] h-6 bg-gradient-to-b from-[var(--sys-line-peak)]/10 to-transparent" />
+          {/* Scan lines, as on the other panels. */}
+          <div className="absolute inset-0 opacity-60" style={{ background: "repeating-linear-gradient(0deg, rgb(255 255 255 / 0.02) 0 1px, transparent 1px 3px)" }} />
+        </div>
+
+        <div className="relative mx-auto max-w-[30rem] pb-[env(safe-area-inset-bottom)]">
           {open && (
             <div
               id="more-menu"
-              className="absolute inset-x-0 bottom-[calc(100%+0.75rem)] origin-bottom animate-[sys-open_220ms_ease-out]"
+              className="absolute inset-x-3 bottom-[calc(100%+0.75rem)] origin-bottom animate-[sys-open_220ms_ease-out]"
               style={{ filter: "drop-shadow(0 0 10px var(--win-halo))" }}
             >
               <div className="bg-[var(--sys-border)]/70 p-px" style={{ clipPath: CHAMFER }}>
@@ -139,29 +155,15 @@ export function BottomNav({ hunter }: { hunter: Hunter }) {
             </div>
           )}
 
-          {/* Frame: a 1px glowing rim (outer layer) around the dark panel (inner layer). */}
-          <div className="pointer-events-none absolute inset-0" style={{ filter: "drop-shadow(0 0 8px var(--win-halo)) drop-shadow(0 6px 16px rgb(0 0 0 / 0.6))" }}>
-            <div className="h-full bg-[linear-gradient(90deg,rgb(84_178_220/0.35),var(--sys-line-peak)_50%,rgb(84_178_220/0.35))] p-px" style={{ clipPath: CHAMFER }}>
-              <div
-                className="h-full"
-                style={{
-                  clipPath: CHAMFER,
-                  background:
-                    "repeating-linear-gradient(0deg, rgb(255 255 255 / 0.025) 0 1px, transparent 1px 3px), linear-gradient(180deg, #0c2244 0%, #050b18 100%)",
-                }}
-              />
-            </div>
-          </div>
-
           {/* Beam: slides under the current side tab. */}
           {beamSlot !== null && (
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-0 z-0 w-1/5 transition-transform duration-[400ms] ease-[cubic-bezier(0.2,0.8,0.2,1)]"
+              className="pointer-events-none absolute left-0 top-0 z-0 h-[4.25rem] w-1/5 transition-transform duration-[400ms] ease-[cubic-bezier(0.2,0.8,0.2,1)]"
               style={{ transform: `translateX(${beamSlot * 100}%)` }}
             >
-              <span className="absolute inset-x-5 top-0 h-[2px] bg-[var(--sys-line-peak)] shadow-[0_0_10px_2px_var(--sys-line-peak)]" />
-              <span className="absolute inset-x-2 top-0 h-full bg-[radial-gradient(ellipse_at_top,rgb(94_203_250/0.28),transparent_70%)]" />
+              <span className="absolute inset-x-4 top-0 h-[3px] bg-[var(--sys-line-peak)] shadow-[0_0_12px_2px_var(--sys-line-peak)]" />
+              <span className="absolute inset-x-1 top-0 h-full bg-[radial-gradient(ellipse_at_top,rgb(94_203_250/0.34),transparent_75%)]" />
             </span>
           )}
 
@@ -172,19 +174,21 @@ export function BottomNav({ hunter }: { hunter: Hunter }) {
 
             {/* Quest: the raised rank-stone diamond in the middle. */}
             <Link href="/" aria-current={isCurrent("/") ? "page" : undefined} aria-label="Quest" className={`${tab} group`}>
-              <span className="absolute -top-6 left-1/2 grid size-14 -translate-x-1/2 place-items-center">
+              <span className="absolute -top-7 left-1/2 grid size-16 -translate-x-1/2 place-items-center">
+                {/* Opaque stone: the top rule passes behind it. */}
+                <span aria-hidden="true" className="absolute inset-[9px] rotate-45 bg-[#050b18]" />
                 <span
                   aria-hidden="true"
-                  className={`absolute inset-[7px] rotate-45 border transition-[box-shadow,border-color] duration-300 ${
+                  className={`absolute inset-[9px] rotate-45 border transition-[box-shadow,border-color] duration-300 ${
                     questActive
-                      ? "animate-[nav-pulse_2.4s_ease-in-out_infinite] border-[var(--sys-line-peak)] bg-[linear-gradient(135deg,#1b4f86,#0a1d3a)]"
+                      ? "animate-[nav-pulse_2.4s_ease-in-out_infinite] border-[var(--sys-line-peak)] bg-[linear-gradient(135deg,#1d5a97,#0a1d3a)]"
                       : "border-[var(--sys-border)]/70 bg-[linear-gradient(135deg,#123461,#081428)] group-hover:border-[var(--sys-line-peak)]"
                   }`}
                 />
-                <span aria-hidden="true" className="absolute inset-[13px] rotate-45 border border-[var(--sys-line-peak)]/30" />
-                <Glyph name="quest" className={`relative size-6 ${questActive ? "text-white drop-shadow-[0_0_6px_var(--sys-line-peak)]" : "text-white/75 group-hover:text-white"}`} />
+                <span aria-hidden="true" className="absolute inset-[16px] rotate-45 border border-[var(--sys-line-peak)]/35" />
+                <Glyph name="quest" className={`relative size-6 ${questActive ? "text-white drop-shadow-[0_0_6px_var(--sys-line-peak)]" : "text-white/80 group-hover:text-white"}`} />
               </span>
-              <span className={questActive ? "text-[var(--sys-line-peak)]" : "text-white/55 group-hover:text-white"}>Quest</span>
+              <span className={questActive ? "text-[var(--sys-line-peak)]" : "text-white/60 group-hover:text-white"}>Quest</span>
             </Link>
 
             <SideTab {...sides[2]} current={isCurrent(sides[2].href) && !open} tab={tab} glyph={glyph} />
@@ -194,7 +198,7 @@ export function BottomNav({ hunter }: { hunter: Hunter }) {
               aria-expanded={open}
               aria-controls="more-menu"
               onClick={() => setOpen((o) => !o)}
-              className={`${tab} ${open || inMore ? "text-[var(--sys-line-peak)]" : "text-white/55 hover:text-white"}`}
+              className={`${tab} ${open || inMore ? "text-[var(--sys-line-peak)]" : "text-white/60 hover:text-white"}`}
             >
               <svg viewBox="0 0 24 24" className={glyph(open || inMore)} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" aria-hidden="true">
                 {/* Three bars that fold into an X while the menu is open. */}
@@ -230,7 +234,7 @@ function SideTab({
   glyph: (on: boolean) => string;
 }) {
   return (
-    <Link href={href} aria-current={current ? "page" : undefined} className={`${tab} ${current ? "text-[var(--sys-line-peak)]" : "text-white/55 hover:text-white"}`}>
+    <Link href={href} aria-current={current ? "page" : undefined} className={`${tab} ${current ? "text-[var(--sys-line-peak)]" : "text-white/60 hover:text-white"}`}>
       <Glyph name={icon} className={glyph(current)} />
       {label}
       {badge && <Badge className="left-1/2 top-3 translate-x-3" />}

@@ -5,9 +5,11 @@ import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
 import { Avatar3D } from "@/components/avatar3d";
-import { AppearanceEditor } from "@/components/hunter/AppearanceEditor";
+import { AppearanceEditor, LookTabs, type LookTab } from "@/components/hunter/AppearanceEditor";
 import { HunterGate } from "@/components/hunter/HunterGate";
 import { Hl, SystemButton, SystemWindow } from "@/components/system/SystemWindow";
+import { ScreenFrame } from "@/components/system/ScreenFrame";
+import { SystemSelect } from "@/components/system/SystemSelect";
 import { completeAwakening, type AwakeningInput, type AwakeningResult } from "@/lib/api";
 import { BUILD_LABEL, buildFromBmi, DEFAULT_APPEARANCE } from "@/lib/avatar";
 import { BMI_LABEL, CARDIO_PHASE_NAMES, EQUIPMENT, bmi, bmiBand, localeCountry, type Activity } from "@/lib/game";
@@ -71,6 +73,7 @@ function Awakening({
   onAwakened: (r: AwakeningResult) => void;
 }) {
   const [step, setStep] = useState<Step>("body");
+  const [lookTab, setLookTab] = useState<LookTab>("hair");
   const [form, setForm] = useState<AwakeningInput>({
     displayName: defaultName.slice(0, 24),
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -105,15 +108,51 @@ function Awakening({
     inRange(form.weightKg, 30, 300) &&
     inRange(form.age, 13, 100);
 
+  // The look step is exactly one screen tall: the avatar, tabs and buttons stay
+  // put and only the option tiles scroll.
+  if (step === "appearance") {
+    const appearance = form.appearance ?? DEFAULT_APPEARANCE;
+    return (
+      <ScreenFrame title={STEP_TITLE.appearance}>
+        <p className="relative mt-1 text-[0.75rem] opacity-80">[Design your hunter. Height and build come from your data.]</p>
+        <div className="relative mt-2 min-h-0 flex-[0_1_14rem] basis-[14rem]">
+          <Avatar3D
+            appearance={appearance}
+            heightCm={form.heightCm}
+            bmi={value}
+            muscle={0}
+            rank="E"
+            interactive
+            label={`Your avatar: ${form.heightCm} cm, ${BUILD_LABEL[buildFromBmi(value).build].toLowerCase()}`}
+            className="h-full w-full"
+          />
+        </div>
+        <p className="relative mb-2 text-[0.7rem] opacity-80">
+          {form.heightCm} cm · {BUILD_LABEL[buildFromBmi(value).build]}
+        </p>
+        <div className="relative"><LookTabs tab={lookTab} onTab={setLookTab} /></div>
+        <div className="relative -mx-[8%] mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain px-[8%] pb-2 [scrollbar-width:none]">
+          <AppearanceEditor value={appearance} onChange={(next) => set({ appearance: next })} tab={lookTab} rail />
+          <p className="mt-4 text-[0.7em] normal-case opacity-70">You can change this any time from the Hunter page.</p>
+        </div>
+        <div className="relative flex shrink-0 justify-center gap-3 pt-3">
+          <SystemButton onClick={() => setStep("body")}>Back</SystemButton>
+          <SystemButton primary onClick={() => setStep("safety")}>
+            Next
+          </SystemButton>
+        </div>
+      </ScreenFrame>
+    );
+  }
+
   return (
-    <main className="flex flex-1 flex-col justify-center gap-6 px-4 py-10">
-      {/* One window for every step: it grows to the new step instead of re-opening. */}
-      <SystemWindow title={STEP_TITLE[step]}>
-        <div key={step} className="animate-[sys-fade_220ms_ease-out]">
+    <ScreenFrame title={STEP_TITLE[step]}>
+      {/* Full screen for every step: the content scrolls, the buttons stay at the bottom. */}
+      <div key={step} className="relative -mx-[8%] flex min-h-0 flex-1 animate-[sys-fade_220ms_ease-out] flex-col overflow-y-auto text-[clamp(0.8rem,3.5vw,1rem)] leading-[1.4] overscroll-contain px-[8%] [scrollbar-width:none]">
       {step === "body" && (
         <>
           <p className="mb-5">[Enter your physical data.]</p>
-          <div className="space-y-4 text-left">
+          <div className="flex flex-1 flex-col justify-evenly gap-4 text-left">
             <Field label="Hunter name">
               <input
                 className={inputClass}
@@ -129,28 +168,26 @@ function Awakening({
               <NumberField label="Age" value={form.age} onChange={(age) => set({ age })} />
             </div>
             <Field label="Sex (optional)">
-              <select
-                className={inputClass}
+              <SystemSelect
+                label="Sex"
+                title="Sex (optional)"
                 value={form.sex ?? ""}
-                onChange={(e) => set({ sex: (e.target.value || null) as AwakeningInput["sex"] })}
-              >
-                <option value="">Prefer not to say</option>
-                <option value="female">Female</option>
-                <option value="male">Male</option>
-              </select>
+                options={[
+                  { value: "", label: "Prefer not to say" },
+                  { value: "female", label: "Female" },
+                  { value: "male", label: "Male" },
+                ]}
+                onChange={(v) => set({ sex: (v || null) as AwakeningInput["sex"] })}
+              />
             </Field>
             <Field label="How active are you now?">
-              <select
-                className={inputClass}
+              <SystemSelect
+                label="Activity level"
+                title="How active are you now?"
                 value={form.activity}
-                onChange={(e) => set({ activity: e.target.value as Activity })}
-              >
-                {ACTIVITY_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
+                options={ACTIVITY_OPTIONS}
+                onChange={(activity) => set({ activity })}
+              />
             </Field>
             {!bodyValid && (
               <p role="alert" className="text-[0.8em] text-penalty">
@@ -158,35 +195,8 @@ function Awakening({
               </p>
             )}
           </div>
-          <Actions>
+          <Actions pinned>
             <SystemButton primary onClick={() => bodyValid && setStep("appearance")}>
-              Next
-            </SystemButton>
-          </Actions>
-        </>
-      )}
-
-      {step === "appearance" && (
-        <>
-          <p className="mb-3">[Design your hunter. Height and build come from your data.]</p>
-          <Avatar3D
-            appearance={form.appearance ?? DEFAULT_APPEARANCE}
-            heightCm={form.heightCm}
-            bmi={value}
-            muscle={0}
-            rank="E"
-            interactive
-            label={`Your avatar: ${form.heightCm} cm, ${BUILD_LABEL[buildFromBmi(value).build].toLowerCase()}`}
-            className="mx-auto h-64 w-full"
-          />
-          <p className="mb-5 mt-2 text-[0.75em] opacity-80">
-            {form.heightCm} cm · {BUILD_LABEL[buildFromBmi(value).build]}
-          </p>
-          <AppearanceEditor value={form.appearance ?? DEFAULT_APPEARANCE} onChange={(appearance) => set({ appearance })} />
-          <p className="mt-4 text-[0.7em] normal-case opacity-70">You can change this any time from the Hunter page.</p>
-          <Actions>
-            <SystemButton onClick={() => setStep("body")}>Back</SystemButton>
-            <SystemButton primary onClick={() => setStep("safety")}>
               Next
             </SystemButton>
           </Actions>
@@ -214,7 +224,7 @@ function Awakening({
               doctor before starting.]
             </p>
           )}
-          <Actions>
+          <Actions pinned>
             <SystemButton onClick={() => setStep("appearance")}>Back</SystemButton>
             <SystemButton primary onClick={() => setStep("status")}>
               Next
@@ -232,7 +242,7 @@ function Awakening({
           <p className="mt-4 text-[0.8em] opacity-80">
             [Your starting quests are set from this reading. Re-weigh every two weeks to update it.]
           </p>
-          <Actions>
+          <Actions pinned>
             <SystemButton onClick={() => setStep("safety")}>Back</SystemButton>
             <SystemButton primary onClick={() => setStep("baseline")}>
               Next
@@ -266,7 +276,7 @@ function Awakening({
               />
             </div>
           </div>
-          <Actions>
+          <Actions pinned>
             <SystemButton onClick={() => setStep("status")}>Back</SystemButton>
             <SystemButton primary onClick={() => setStep("equipment")}>
               Next
@@ -305,7 +315,7 @@ function Awakening({
               {submit.error instanceof Error ? submit.error.message : "Registration failed."}
             </p>
           )}
-          <Actions>
+          <Actions pinned>
             <SystemButton onClick={() => setStep("baseline")}>Back</SystemButton>
             <SystemButton
               primary
@@ -316,9 +326,8 @@ function Awakening({
           </Actions>
         </>
       )}
-        </div>
-      </SystemWindow>
-    </main>
+      </div>
+    </ScreenFrame>
   );
 }
 
@@ -410,8 +419,14 @@ function BmiBar({ value }: { value: number }) {
   );
 }
 
-function Actions({ children }: { children: ReactNode }) {
-  return <div className="mt-7 flex justify-center gap-3">{children}</div>;
+/** `pinned` keeps the buttons at the foot of a full-screen step, over the scrolling content. */
+function Actions({ children, pinned = false }: { children: ReactNode; pinned?: boolean }) {
+  if (!pinned) return <div className="mt-7 flex justify-center gap-3">{children}</div>;
+  return (
+    <div className="sticky bottom-0 mt-auto flex justify-center gap-3 pb-1 pt-6">
+      {children}
+    </div>
+  );
 }
 
 function inRange(n: number, min: number, max: number) {
